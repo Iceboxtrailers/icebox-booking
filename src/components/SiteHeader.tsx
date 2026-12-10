@@ -71,7 +71,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-4">
-          <Link href="/reservation/invite" className={buttonClassName("cta", "sm")}>
+          <Link href="/#disponibilites" className={buttonClassName("cta", "sm")}>
             Réserver
           </Link>
           {/* On a phone the account links are icons only: the booking button keeps the room. */}

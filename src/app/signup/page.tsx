@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { User } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
@@ -109,7 +110,7 @@ export default function SignupPage() {
           Déjà un compte ? <a href="/login" className="text-navy underline">Se connecter</a>
         </div>
         <div className="mt-2 text-center text-[13px] text-muted">
-          ou <a href="/reservation/invite" className="text-navy underline">réservez sans créer de compte</a>
+          ou <Link href="/#disponibilites" className="text-navy underline">réservez sans créer de compte</Link>
         </div>
       </Card>
     </main>

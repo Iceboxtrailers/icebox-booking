@@ -19,7 +19,7 @@ export default function NotFound() {
           <Link href="/" className={buttonClassName("cta")}>
             Retour à l&apos;accueil
           </Link>
-          <Link href="/reservation/invite" className={buttonClassName()}>
+          <Link href="/#disponibilites" className={buttonClassName()}>
             Réserver une remorque
           </Link>
           <Link href="/contact" className={buttonClassName()}>

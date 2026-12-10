@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { BrandMark } from "@/components/BrandMark";
 import { Card } from "@/components/ui/Card";
@@ -68,7 +69,7 @@ function LoginForm() {
           Pas encore de compte ? <a href="/signup" className="text-navy underline">Créer un compte</a>
         </div>
         <div className="mt-2 text-center text-[13px] text-muted">
-          ou <a href="/reservation/invite" className="text-navy underline">réservez sans créer de compte</a>
+          ou <Link href="/#disponibilites" className="text-navy underline">réservez sans créer de compte</Link>
         </div>
       </Card>
     </main>

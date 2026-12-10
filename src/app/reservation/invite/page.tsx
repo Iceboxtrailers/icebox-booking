@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { BrandMark } from "@/components/BrandMark";
@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 
 type Step = "email" | "login" | "details";
+
+const LOGIN_EMAIL_KEY = "icebox-login-email";
 
 function GuestReservationForm() {
   const router = useRouter();
@@ -23,6 +25,19 @@ function GuestReservationForm() {
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  // Sent here by the home page's booking form because an account already uses the e-mail: go straight to the password.
+  useEffect(() => {
+    if (searchParams.get("step") !== "login") return;
+    const email = window.sessionStorage.getItem(LOGIN_EMAIL_KEY);
+    if (!email) return;
+    window.sessionStorage.removeItem(LOGIN_EMAIL_KEY);
+    // Applied after the effect ran, once the page is on screen.
+    void Promise.resolve().then(() => {
+      setForm((f) => ({ ...f, email }));
+      setStep("login");
+    });
+  }, [searchParams]);
 
   // For the owner of a real account who has no password at hand: proving the email is theirs
   // (a link sent to it) is the safe way in. Guests never come through here, they have no account.

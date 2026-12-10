@@ -57,7 +57,7 @@ export default function CommentCaMarchePage() {
       </div>
 
       <div className="mt-8">
-        <Link href="/reservation/invite">
+        <Link href="/#disponibilites">
           <Button variant="cta">Commencer ma réservation</Button>
         </Link>
       </div>

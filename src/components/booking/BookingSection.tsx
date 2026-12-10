@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { ChevronLeft, ChevronRight, Info, RefreshCw } from "lucide-react";
 import { buttonClassName } from "@/components/ui/Button";
+import { Field } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Input";
 import { EMPTY_SELECTION, dayState, monthWeeks, pick, shiftMonth } from "@/lib/calendar-select";
 import type { CalendarData, DayState, Selection } from "@/lib/calendar-select";
 import { CATALOGUE } from "@/lib/catalogue";
@@ -142,6 +144,11 @@ function Swatch({ className, children }: { className: string; children: string }
 // the dates to the booking flow.
 export function BookingSection() {
   const params = useSearchParams();
+  const router = useRouter();
+  const formId = useId();
+  const [contact, setContact] = useState({ name: "", email: "", phone: "" });
+  const [contactError, setContactError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const fromUrl = TRAILER_SIZE.find((s) => s === params.get("modele"));
   const [size, setSize] = useState<TrailerSize>(fromUrl ?? TRAILER_SIZE[0]);
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
@@ -244,7 +251,62 @@ export function BookingSection() {
   const selected = quote?.data?.options.find((option) => option.size === size);
   const others = quote?.data?.options.filter((option) => option.size !== size && option.available) ?? [];
   const catalogue = CATALOGUE.find((item) => item.size === size);
-  const continueHref = pickup && ret ? `/reservation/invite?pickupDate=${pickup}&returnDate=${ret}&size=${size}` : "#";
+
+  // Name, e-mail and phone are typed right here: the visitor goes from the calendar to the booking flow already
+  // identified (no account, no separate "start" page). An e-mail that belongs to an account goes to the password step.
+  async function handleReserve(event: React.FormEvent) {
+    event.preventDefault();
+    if (!pickup || !ret || !selected?.available) {
+      setContactError("Choisissez d'abord une période disponible dans le calendrier.");
+      return;
+    }
+    const words = contact.name.trim().split(/\s+/).filter(Boolean);
+    if (words.length < 2) {
+      setContactError("Entrez votre prénom et votre nom.");
+      return;
+    }
+    const email = contact.email.trim().toLowerCase();
+    const next = new URLSearchParams({ pickupDate: pickup, returnDate: ret, size });
+    setContactError(null);
+    setSubmitting(true);
+    let leaving = false;
+    try {
+      const toPassword = () => {
+        window.sessionStorage.setItem("icebox-login-email", email);
+        leaving = true;
+        router.push(`/reservation/invite?${new URLSearchParams({ pickupDate: pickup, returnDate: ret, size, step: "login" })}`);
+      };
+      const check = await fetch(`/api/auth/check-email?email=${encodeURIComponent(email)}`);
+      const checked = await check.json().catch(() => ({}));
+      if (!check.ok) {
+        setContactError(checked.error ?? "Impossible de continuer. Réessayez.");
+        return;
+      }
+      if (checked.exists) return toPassword();
+      const res = await fetch("/api/guest/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName: words[0], lastName: words.slice(1).join(" "), email, phone: contact.phone }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === "account_exists") return toPassword();
+      if (!res.ok) {
+        setContactError(data.error ?? "Impossible de continuer. Réessayez.");
+        return;
+      }
+      const signedIn = await signIn("guest-session", { token: data.token, redirect: false });
+      if (signedIn?.error) {
+        setContactError("Impossible de continuer. Veuillez réessayer.");
+        return;
+      }
+      leaving = true;
+      router.push(`/reservation/new?${next}`);
+    } catch {
+      setContactError("La connexion a échoué. Vérifiez-la, puis réessayez : vos dates sont conservées.");
+    } finally {
+      if (!leaving) setSubmitting(false);
+    }
+  }
 
   return (
     <section id="disponibilites" className="mb-16 scroll-mt-6 rounded-3xl bg-gradient-to-br from-white to-tint-40/40 p-4 ring-1 ring-border-light sm:p-8">
@@ -344,6 +406,65 @@ export function BookingSection() {
                 Un jour barré peut quand même servir de jour de retour : une remorque rapportée le matin peut repartir le
                 jour même. Une période n&apos;est disponible que si la même remorque est libre pendant toute sa durée.
               </p>
+
+              <form id={formId} onSubmit={handleReserve} className="mt-6 border-t border-border-light pt-5">
+                <h3 className="mb-1 text-[15px] font-semibold">Vos coordonnées</h3>
+                <p className="mb-3 text-[12px] text-muted">
+                  Aucun compte à créer : votre nom, votre courriel et un numéro où vous joindre suffisent pour réserver.
+                </p>
+                <div className="grid gap-x-3 sm:grid-cols-2">
+                  <Field label="Nom complet">
+                    <Input
+                      name="name"
+                      autoComplete="name"
+                      value={contact.name}
+                      onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))}
+                      placeholder="Jean Tremblay"
+                      maxLength={160}
+                      required
+                    />
+                  </Field>
+                  <Field label="Courriel">
+                    <Input
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      value={contact.email}
+                      onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+                      placeholder="jean@exemple.com"
+                      required
+                    />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Téléphone">
+                      <Input
+                        name="phone"
+                        type="tel"
+                        autoComplete="tel"
+                        value={contact.phone}
+                        onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))}
+                        placeholder="418 555-0100"
+                        minLength={7}
+                        maxLength={40}
+                        required
+                      />
+                    </Field>
+                  </div>
+                </div>
+                {contactError && (
+                  <div role="alert" className="mb-1 text-[13px] text-red-700">
+                    {contactError}
+                  </div>
+                )}
+                {selected?.available ? (
+                  // On a phone the summary sits below this form: the button is repeated here, under the fields.
+                  <button type="submit" disabled={submitting} className={buttonClassName("cta", "md", "mt-1 w-full justify-center lg:hidden")}>
+                    {submitting ? "Un instant…" : "Continuer ma réservation"}
+                  </button>
+                ) : (
+                  <p className="text-[12px] text-muted">Choisissez d&apos;abord une période disponible dans le calendrier.</p>
+                )}
+              </form>
             </>
           )}
         </div>
@@ -419,9 +540,14 @@ export function BookingSection() {
                     seulement retenu sur votre carte (jamais débité) et libéré après le retour de la remorque. Il n&apos;est pas inclus
                     dans le total ci-dessus.
                   </p>
-                  <Link href={continueHref} className={buttonClassName("cta", "md", "w-full justify-center")}>
-                    Continuer ma réservation
-                  </Link>
+                  <button
+                    type="submit"
+                    form={formId}
+                    disabled={submitting}
+                    className={buttonClassName("cta", "md", "w-full justify-center")}
+                  >
+                    {submitting ? "Un instant…" : "Continuer ma réservation"}
+                  </button>
                 </>
               ) : (
                 <div role="status" className="text-[13px]">
