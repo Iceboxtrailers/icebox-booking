@@ -39,7 +39,8 @@ export function TrailerDateForm({
   const [submitting, setSubmitting] = useState(false);
 
   const needsTransport = deliveryTrips(deliveryOption) > 0;
-  const canSubmit = Boolean(start && end && usageLocation.trim());
+  // The address is only asked when the trailer travels: a pickup at the depot needs none.
+  const canSubmit = Boolean(start && end && (!needsTransport || usageLocation.trim()));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +59,7 @@ export function TrailerDateForm({
           pickupDate: start,
           returnDate: end,
           flexWindowDays: dateRangeType === "flexible" ? FLEX_WINDOW_DAYS : 0,
-          usageLocation,
+          usageLocation: needsTransport ? usageLocation : "",
           deliveryOption,
         }),
       });
@@ -142,16 +143,16 @@ export function TrailerDateForm({
         </div>
       )}
 
-      <Field label={needsTransport ? "Adresse de livraison / récupération" : "Lieu d'utilisation"}>
-        <Input
-          value={usageLocation}
-          onChange={(e) => setUsageLocation(e.target.value)}
-          placeholder={
-            needsTransport ? "Numéro, rue, ville (adresse complète)" : "Adresse où la remorque sera utilisée"
-          }
-          required
-        />
-      </Field>
+      {needsTransport && (
+        <Field label="Adresse de livraison / récupération">
+          <Input
+            value={usageLocation}
+            onChange={(e) => setUsageLocation(e.target.value)}
+            placeholder="Numéro, rue, ville (adresse complète)"
+            required
+          />
+        </Field>
+      )}
 
       <FormError message={error} />
 

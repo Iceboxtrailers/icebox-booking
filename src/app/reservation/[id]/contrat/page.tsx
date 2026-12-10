@@ -17,7 +17,9 @@ export default async function ContratPage({ params }: { params: Promise<{ id: st
   });
   if (!reservation || reservation.clientId !== clientId) notFound();
   if (reservation.status !== "pending") redirect(`/reservation/${id}/confirmation`);
-  if (!reservation.trailer || !reservation.pickupDate || !reservation.returnDate || !reservation.usageLocation) {
+  // A delivery needs its address; a pickup at the depot has none to give.
+  const needsAddress = reservation.deliveryOption !== "pickup" && !reservation.usageLocation;
+  if (!reservation.trailer || !reservation.pickupDate || !reservation.returnDate || needsAddress) {
     redirect(`/reservation/${id}/remorque-dates`);
   }
 

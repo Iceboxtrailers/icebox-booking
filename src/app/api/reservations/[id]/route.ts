@@ -19,7 +19,8 @@ const patchSchema = z.object({
   returnDate: isoDate.optional(),
   flexWindowDays: z.number().int().min(0).max(14).optional(),
   trailerId: z.string().min(1).optional(),
-  usageLocation: z.string().trim().min(1, "Lieu d'utilisation requis").max(200).optional(),
+  // Empty for a pickup at the depot (no address is asked); a delivery needs one, checked below.
+  usageLocation: z.string().trim().max(200).optional(),
   deliveryOption: z.enum(DELIVERY_OPTION).optional(),
 });
 
@@ -91,12 +92,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   // Transport.
   const deliveryOption = rest.deliveryOption ?? reservation.deliveryOption;
-  const usageLocation = rest.usageLocation ?? reservation.usageLocation;
+  const usageLocation = (rest.usageLocation ?? reservation.usageLocation) || null;
   let deliveryFeeCents = reservation.deliveryFeeCents;
   let deliveryDistanceKm = reservation.deliveryDistanceKm;
 
   if (rest.deliveryOption !== undefined || rest.usageLocation !== undefined) {
     const trips = deliveryTrips(deliveryOption as DeliveryOption);
+    if (trips > 0 && !usageLocation) {
+      return NextResponse.json({ error: "Adresse de livraison requise" }, { status: 400 });
+    }
     if (trips > 0 && usageLocation) {
       // Each lookup is a paid Google Maps call.
       const limited = await rejectIfOverLimit(RATE_RULES.maps, clientId);
@@ -165,6 +169,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     where: { id },
     data: {
       ...rest,
+      usageLocation,
       trailerId,
       totalAmount,
       deliveryDistanceKm,
