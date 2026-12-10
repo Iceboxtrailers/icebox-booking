@@ -9,6 +9,7 @@ import { FormError } from "@/components/forms/FormError";
 import { apiErrorMessage } from "@/lib/api-client";
 import { fmt } from "@/lib/dates";
 import { computeTaxBreakdown } from "@/lib/pricing";
+import { SEGMENT_AFTER_AVAILABILITY } from "@/lib/wizard";
 import type { AvailabilityCandidate } from "@/lib/availability";
 import type { TrailerSize } from "@/lib/constants";
 
@@ -76,7 +77,7 @@ export function AvailabilityList({
         setError(await apiErrorMessage(res, "Impossible d'enregistrer votre sélection"));
         return;
       }
-      router.push(`/reservation/${reservationId}/documents`);
+      router.push(`/reservation/${reservationId}/${SEGMENT_AFTER_AVAILABILITY}`);
     } finally {
       setSubmitting(false);
     }

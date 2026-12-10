@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentClientId } from "@/lib/session";
 import { WizardShell } from "@/components/wizard/WizardShell";
 import { DocumentUpload } from "@/components/forms/DocumentUpload";
-import { stepIndexForSegment } from "@/lib/wizard";
+import { DOCUMENTS_STEP_ENABLED, stepIndexForSegment } from "@/lib/wizard";
 
 export default async function DocumentsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,6 +14,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
   if (!reservation || reservation.clientId !== clientId) notFound();
   if (reservation.status !== "pending") redirect(`/reservation/${id}/confirmation`);
   if (!reservation.trailerId) redirect(`/reservation/${id}/remorque-dates`);
+  if (!DOCUMENTS_STEP_ENABLED) redirect(`/reservation/${id}/contrat`);
 
   return (
     <WizardShell step={stepIndexForSegment("documents")}>

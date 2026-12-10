@@ -28,7 +28,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: "Quels documents dois-je fournir ?",
-    a: "Un permis de conduire et une preuve d'assurance. Vous pouvez aussi passer cette étape en ligne et la compléter en succursale.",
+    a: "Aucun document à téléverser en ligne. Apportez votre permis de conduire et votre preuve d'assurance à la remise de la remorque.",
     home: true,
   },
   {

@@ -10,7 +10,7 @@ const STEPS = [
   },
   {
     title: "Réservez en ligne",
-    text: "Documents, contrat signé à l'écran et carte enregistrée pour le dépôt de sécurité. Aucun compte requis.",
+    text: "Contrat signé à l'écran et carte enregistrée pour le dépôt de sécurité. Aucun compte requis.",
   },
   {
     title: "Ramassez ou faites-vous livrer",

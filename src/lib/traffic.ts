@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { quebecDay } from "@/lib/dates";
-import { WIZARD_SEGMENTS } from "@/lib/wizard";
+import { ALL_WIZARD_SEGMENTS } from "@/lib/wizard";
 
 // Anonymous audience measurement. What is stored (see TrafficEvent in the schema) can count
 // a visit but cannot identify anyone or follow them from one day to the next:
@@ -45,7 +45,7 @@ export function normalizePath(raw: string): string | null {
 
   // /reservation/<id>/<step>: keep the step, drop the id so an event never points at a booking.
   const step = path.match(/^\/reservation\/[A-Za-z0-9_-]{10,40}\/([a-z-]+)$/)?.[1];
-  if (step && (WIZARD_SEGMENTS as readonly string[]).includes(step)) return `/reservation/:id/${step}`;
+  if (step && (ALL_WIZARD_SEGMENTS as readonly string[]).includes(step)) return `/reservation/:id/${step}`;
   return null;
 }
 

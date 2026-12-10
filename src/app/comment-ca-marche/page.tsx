@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "Comment ça marche — IceBox",
   path: "/comment-ca-marche",
-  description: "Louez une remorque réfrigérée IceBox en ligne, sans compte : dates, choix de la remorque, documents, contrat signé à l'écran et dépôt de sécurité.",
+  description: "Louez une remorque réfrigérée IceBox en ligne, sans compte : dates, choix de la remorque, contrat signé à l'écran et dépôt de sécurité.",
 });
 
 const STEPS = [
@@ -18,10 +18,6 @@ const STEPS = [
   {
     title: "Choix de la remorque",
     text: "On vous montre les remorques réellement disponibles pour ces dates, avec le prix déjà calculé.",
-  },
-  {
-    title: "Documents",
-    text: "Permis de conduire et preuve d'assurance — ou passez cette étape et complétez-la en succursale.",
   },
   {
     title: "Contrat",
