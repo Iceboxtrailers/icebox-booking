@@ -55,5 +55,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     details: { paymentMethodId: result.paymentMethodId },
   });
 
-  return NextResponse.json({ depositStatus: keepStatus ? reservation.depositStatus : "card_on_file" });
+  const card = await getPaymentProvider().getCardSummary(result.paymentMethodId);
+  return NextResponse.json({ depositStatus: keepStatus ? reservation.depositStatus : "card_on_file", card });
 }

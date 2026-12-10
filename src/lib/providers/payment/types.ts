@@ -4,7 +4,14 @@ export type DepositAuthorization =
   | { status: "requires_action"; transactionId: string; message: string }
   | { status: "failed"; message: string };
 
+// What a client may see of the card they saved: never the number.
+export type CardSummary = { brand: string; last4: string; expMonth: number; expYear: number };
+
 export interface PaymentProvider {
+  // The saved card's brand, last four digits and expiry, or null if it cannot be read (the page then says "carte
+  // enregistrée" without details).
+  getCardSummary(paymentMethodId: string): Promise<CardSummary | null>;
+
   // Booking time: saves the card for later (no money held yet). clientSecret
   // mounts the provider's embedded form — we never touch raw card data.
   createCardSetup(p: {

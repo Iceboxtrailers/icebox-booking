@@ -39,6 +39,11 @@ export class StubPaymentProvider implements PaymentProvider {
     return { status: "captured" as const };
   }
 
+  // Only used without Stripe (a local run): a made-up card, so the screen can be tried.
+  async getCardSummary() {
+    return { brand: "visa", last4: "4242", expMonth: 12, expYear: new Date().getFullYear() + 3 };
+  }
+
   async release() {
     return { status: "released" as const };
   }

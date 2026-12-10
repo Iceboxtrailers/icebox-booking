@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { ShieldCheck } from "lucide-react";
+import { CreditCard, ShieldCheck } from "lucide-react";
+import type { CardSummary } from "@/lib/providers/payment/types";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/forms/FormError";
 import { apiErrorMessage } from "@/lib/api-client";
@@ -17,16 +18,29 @@ function getStripe() {
   return stripePromise;
 }
 
-async function confirmOnServer(reservationId: string, setupIntentId: string) {
+const BRAND_LABEL: Record<string, string> = {
+  visa: "Visa",
+  mastercard: "Mastercard",
+  amex: "American Express",
+  discover: "Discover",
+  diners: "Diners Club",
+  jcb: "JCB",
+  unionpay: "UnionPay",
+};
+const brandLabel = (brand: string) => BRAND_LABEL[brand] ?? (brand ? brand.charAt(0).toUpperCase() + brand.slice(1) : "Carte");
+
+async function confirmOnServer(reservationId: string, setupIntentId: string): Promise<CardSummary | null> {
   const res = await fetch(`/api/deposits/${reservationId}/card`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ setupIntentId }),
   });
   if (!res.ok) throw new Error(await apiErrorMessage(res, "Impossible d'enregistrer la carte"));
+  const data = (await res.json().catch(() => ({}))) as { card?: CardSummary | null };
+  return data.card ?? null;
 }
 
-function CardForm({ reservationId, onSaved }: { reservationId: string; onSaved: () => void }) {
+function CardForm({ reservationId, onSaved }: { reservationId: string; onSaved: (card: CardSummary | null) => void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [error, setError] = useState<string | null>(null);
@@ -53,8 +67,7 @@ function CardForm({ reservationId, onSaved }: { reservationId: string; onSaved: 
         setError("La carte n'a pas pu être enregistrée");
         return;
       }
-      await confirmOnServer(reservationId, setupIntent.id);
-      onSaved();
+      onSaved(await confirmOnServer(reservationId, setupIntent.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible d'enregistrer la carte");
     } finally {
@@ -78,13 +91,16 @@ function CardForm({ reservationId, onSaved }: { reservationId: string; onSaved: 
 export function DepositForm({
   reservationId,
   initiallySaved,
+  initialCard,
 }: {
   reservationId: string;
   initiallySaved: boolean;
+  initialCard: CardSummary | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [saved, setSaved] = useState(initiallySaved);
+  const [card, setCard] = useState<CardSummary | null>(initialCard);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const depositDisplay = (DEPOSIT_AMOUNT_CENTS / 100).toLocaleString("fr-CA", { maximumFractionDigits: 0 });
@@ -98,7 +114,10 @@ export function DepositForm({
     const redirectStatus = searchParams.get("redirect_status");
     if (redirectedSetupId && redirectStatus === "succeeded") {
       confirmOnServer(reservationId, redirectedSetupId)
-        .then(() => setSaved(true))
+        .then((summary) => {
+          setCard(summary);
+          setSaved(true);
+        })
         .catch((err) => setError(err instanceof Error ? err.message : "Impossible d'enregistrer la carte"));
     }
   }, [saved, reservationId, searchParams]);
@@ -137,15 +156,48 @@ export function DepositForm({
           </div>
         ) : clientSecret ? (
           <Elements stripe={getStripe()} options={{ clientSecret }}>
-            <CardForm reservationId={reservationId} onSaved={() => setSaved(true)} />
+            <CardForm
+              reservationId={reservationId}
+              onSaved={(summary) => {
+                setCard(summary);
+                setSaved(true);
+              }}
+            />
           </Elements>
         ) : (
           <div className="mb-3.5 text-[13px] text-muted">Chargement du paiement...</div>
         ))}
 
       {saved && (
-        <div className="mb-3.5 rounded-lg border border-border-light bg-subtle p-4 text-[13px] text-foreground">
-          Carte enregistrée. Aucun montant n&apos;a été débité.
+        <div className="mb-3.5 flex flex-wrap items-center gap-3 rounded-lg border border-border-light bg-subtle p-4 text-[13px] text-foreground">
+          <CreditCard size={20} aria-hidden className="shrink-0 text-navy" />
+          <div className="min-w-0 flex-1">
+            <div className="font-medium">
+              {card
+                ? `${brandLabel(card.brand)} se terminant par ${card.last4}`
+                : "Carte enregistrée"}
+              {card && (
+                <span className="ml-2 font-normal text-muted">
+                  exp. {String(card.expMonth).padStart(2, "0")}/{String(card.expYear).slice(-2)}
+                </span>
+              )}
+            </div>
+            <div className="text-muted">Carte enregistrée pour le dépôt de sécurité. Aucun montant n&apos;a été débité.</div>
+          </div>
+          {PUBLISHABLE_KEY && (
+            <button
+              type="button"
+              onClick={() => {
+                // A fresh setup is asked for: the one already used cannot take a second card.
+                setupRequested.current = false;
+                setClientSecret(null);
+                setSaved(false);
+              }}
+              className="text-[12px] text-navy underline"
+            >
+              Utiliser une autre carte
+            </button>
+          )}
         </div>
       )}
 

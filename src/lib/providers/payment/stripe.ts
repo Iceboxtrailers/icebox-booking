@@ -167,6 +167,17 @@ export class StripePaymentProvider implements PaymentProvider {
     return { status: intent.status === "succeeded" ? ("captured" as const) : ("failed" as const) };
   }
 
+  async getCardSummary(paymentMethodId: string) {
+    try {
+      const card = (await getStripeClient().paymentMethods.retrieve(paymentMethodId)).card;
+      if (!card) return null;
+      return { brand: card.brand, last4: card.last4, expMonth: card.exp_month, expYear: card.exp_year };
+    } catch (error) {
+      console.error("Could not read the saved card", error);
+      return null;
+    }
+  }
+
   async release(transactionId: string) {
     const intent = await getStripeClient().paymentIntents.cancel(transactionId);
     return { status: intent.status === "canceled" ? ("released" as const) : ("failed" as const) };
