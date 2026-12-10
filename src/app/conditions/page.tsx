@@ -19,7 +19,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "2. Réservation et contrat de location",
     body: [
       "Une réservation en ligne devient ferme lorsqu'elle est confirmée par IceBox. La location elle-même est régie par le contrat de location que vous signez électroniquement : en cas de divergence, le contrat de location prévaut sur ces conditions. Les conditions propres à la location (durée, utilisation, retour, annulation, dommages et retards) sont celles du contrat.",
-      "Vous devez fournir des renseignements exacts et à jour, ainsi que les documents demandés (permis de conduire et preuve d'assurance), ou les présenter en succursale avant la remise de la remorque.",
+      "Vous devez fournir des renseignements exacts et à jour. Votre permis de conduire et votre preuve d'assurance ne sont pas demandés en ligne : vous les présentez à la remise de la remorque, comme le prévoit le contrat de location.",
     ],
   },
   {

@@ -19,7 +19,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Identité et coordonnées : prénom, nom, entreprise, courriel, téléphone, adresse de facturation.",
       "Location : remorque et dates demandées, adresse de livraison ou d'utilisation, montants, historique de vos réservations.",
-      "Documents : permis de conduire et preuve d'assurance, que vous nous transmettez avec votre consentement explicite.",
+      "Documents : le permis de conduire et la preuve d'assurance ne sont pas demandés en ligne, ils sont présentés à la remise de la remorque. Une photo lisible de la preuve d'assurance est prise pour le dossier de location, comme le prévoit le contrat. Les documents transmis auparavant, ou que vous nous remettez, le sont avec votre consentement explicite.",
       "Contrat : votre nom de signataire, votre signature électronique, la date et l'adresse IP au moment de la signature.",
       "Paiement : votre carte est saisie directement chez notre fournisseur de paiement (Stripe). IceBox ne voit ni ne conserve votre numéro de carte complet.",
       "Réservation sans compte : aucun compte n'est créé. Vos renseignements sont enregistrés pour cette seule réservation, visibles seulement par le personnel autorisé d'IceBox. Vous n'avez pas d'espace en ligne pour les consulter : votre contrat et votre confirmation vous sont envoyés par courriel.",
@@ -49,7 +49,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "6. Sécurité",
     body: [
-      "Les échanges avec le site sont chiffrés (HTTPS). Les documents d'identité sont stockés dans un espace privé accessible uniquement au personnel autorisé. L'accès à la console de gestion est protégé par des comptes individuels et des droits limités selon le rôle. Les actions financières, ainsi que chaque consultation de vos documents (permis, assurance) par notre personnel, sont consignées dans un journal d'audit.",
+      "Les échanges avec le site sont chiffrés (HTTPS). Les documents que vous nous remettez (permis, preuve d'assurance) sont stockés dans un espace privé accessible uniquement au personnel autorisé. L'accès à la console de gestion est protégé par des comptes individuels et des droits limités selon le rôle. Les actions financières, ainsi que chaque consultation de vos documents (permis, assurance) par notre personnel, sont consignées dans un journal d'audit.",
     ],
   },
   {
