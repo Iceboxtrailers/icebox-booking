@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentClientId } from "@/lib/session";
 import { WizardShell } from "@/components/wizard/WizardShell";
 import { SignaturePad } from "@/components/forms/SignaturePad";
+import { ContractSummary } from "@/components/forms/ContractSummary";
+import type { DeliveryOption } from "@/lib/constants";
 import { stepIndexForSegment } from "@/lib/wizard";
 import { buildContractLines, contractParamsFor } from "@/lib/providers/signature/contract-text";
 
@@ -35,6 +37,14 @@ export default async function ContratPage({ params }: { params: Promise<{ id: st
 
   return (
     <WizardShell step={stepIndexForSegment("contrat")}>
+      <ContractSummary
+        trailerSize={reservation.trailer.size}
+        start={reservation.pickupDate.toISOString().slice(0, 10)}
+        end={reservation.returnDate.toISOString().slice(0, 10)}
+        deliveryOption={reservation.deliveryOption as DeliveryOption}
+        usageLocation={reservation.usageLocation}
+        subtotalCents={reservation.totalAmount}
+      />
       <SignaturePad
         reservationId={id}
         contractLines={contractLines}

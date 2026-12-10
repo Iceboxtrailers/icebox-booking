@@ -72,7 +72,7 @@ export function SignaturePad({
 
   const [pdfUrl, setPdfUrl] = useState(initialPdfUrl);
   const [signerName, setSignerName] = useState(defaultSignerName);
-  const [method, setMethod] = useState<SignatureMethod>("drawn");
+  const [method, setMethod] = useState<SignatureMethod>("typed");
   const [signed, setSigned] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -215,11 +215,11 @@ export function SignaturePad({
           Signature électronique
         </span>
         <div className="mb-2 flex flex-wrap gap-2">
-          <button type="button" onClick={() => setMethod("drawn")} aria-pressed={method === "drawn"} className={choice("drawn")}>
-            Dessiner ma signature
-          </button>
           <button type="button" onClick={() => setMethod("typed")} aria-pressed={method === "typed"} className={choice("typed")}>
             Taper mon nom
+          </button>
+          <button type="button" onClick={() => setMethod("drawn")} aria-pressed={method === "drawn"} className={choice("drawn")}>
+            Dessiner ma signature
           </button>
         </div>
 
@@ -276,7 +276,7 @@ export function SignaturePad({
           Précédent
         </Button>
         <Button type="button" variant="cta" disabled={!ready || submitting} onClick={handleNext}>
-          {submitting ? "..." : "Suivant"}
+          {submitting ? "..." : "Signer et continuer"}
         </Button>
       </div>
     </div>
