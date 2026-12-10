@@ -5,11 +5,19 @@ import { WizardShell } from "@/components/wizard/WizardShell";
 import { AvailabilityList } from "@/components/forms/AvailabilityList";
 import { stepIndexForSegment } from "@/lib/wizard";
 import { searchAvailability } from "@/lib/availability";
-import { deliveryTrips } from "@/lib/constants";
+import { TRAILER_SIZE, deliveryTrips } from "@/lib/constants";
 import type { DateRangeType, DeliveryOption } from "@/lib/constants";
 
-export default async function DisponibilitesPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DisponibilitesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ size?: string }>;
+}) {
   const { id } = await params;
+  const { size: sizeParam } = await searchParams;
+  const preferredSize = TRAILER_SIZE.find((s) => s === sizeParam);
   const clientId = await getCurrentClientId();
   if (!clientId) redirect(`/login?callbackUrl=/reservation/${id}/disponibilites`);
 
@@ -34,6 +42,7 @@ export default async function DisponibilitesPage({ params }: { params: Promise<{
       <AvailabilityList
         reservationId={id}
         candidates={candidates}
+        preferredSize={preferredSize}
         deliveryFeeCents={reservation.deliveryFeeCents}
         deliveryDistanceKm={reservation.deliveryDistanceKm}
         deliveryTrips={deliveryTrips(reservation.deliveryOption as DeliveryOption)}

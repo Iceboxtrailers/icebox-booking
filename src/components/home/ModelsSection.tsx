@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { buttonClassName } from "@/components/ui/Button";
@@ -40,7 +41,7 @@ function dollars(cents: number) {
 export function ModelsSection() {
   return (
     <section id="remorques" className="mb-14 scroll-mt-6">
-      <h2 className="font-heading mb-1 text-xl">Nos remorques</h2>
+      <h2 className="mb-1 text-2xl font-semibold tracking-tight sm:text-3xl">Nos remorques</h2>
       <p className="mb-5 text-[13px] text-muted">
         Prix avant taxes. Le meilleur tarif (jour, semaine ou mois) est appliqué automatiquement à vos dates.
       </p>
@@ -49,7 +50,7 @@ export function ModelsSection() {
         {CATALOGUE.map((item) => {
           const rate = RATE_TABLE[item.size];
           return (
-            <Card key={item.size} className="flex flex-col overflow-hidden">
+            <Card key={item.size} className="flex flex-col overflow-hidden rounded-2xl shadow-sm">
               <div className="relative aspect-[5/4] w-full bg-subtle">
                 <Image
                   src={MODEL_PHOTOS[item.size].src}
@@ -61,7 +62,7 @@ export function ModelsSection() {
               </div>
               <div className="flex flex-1 flex-col p-5">
                 <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <div className="font-heading text-2xl">{item.size.replace("x", "×")}</div>
+                  <div className="text-2xl font-semibold tracking-tight">Remorque {item.size.replace("x", "×")}</div>
                   <div className="tabular-nums text-[12px] text-muted">{item.tempRangeLabel}</div>
                 </div>
                 <div className="mb-4 text-[13px] text-muted">{item.idealFor}</div>
@@ -94,9 +95,9 @@ export function ModelsSection() {
                   <div className="mb-4 tabular-nums text-[12px] text-muted">
                     {dollars(rate.weekCents)} $ / semaine · {dollars(rate.monthCents)} $ / mois
                   </div>
-                  <a href="#disponibilites" className={buttonClassName("cta", "md", "w-full justify-center")}>
-                    Choisir mes dates
-                  </a>
+                  <Link href={`/?modele=${item.size}#disponibilites`} scroll className={buttonClassName("cta", "md", "w-full justify-center")}>
+                    Voir les disponibilités
+                  </Link>
                 </div>
               </div>
             </Card>

@@ -9,13 +9,16 @@ import { FormError } from "@/components/forms/FormError";
 import { apiErrorMessage } from "@/lib/api-client";
 import { addDays, fmt } from "@/lib/dates";
 import { DELIVERY_OPTION, DELIVERY_OPTION_LABEL_FR, FLEX_WINDOW_DAYS, deliveryTrips } from "@/lib/constants";
-import type { DateRangeType, DeliveryOption } from "@/lib/constants";
+import type { DateRangeType, DeliveryOption, TrailerSize } from "@/lib/constants";
 
 export function TrailerDateForm({
   reservationId,
   initial,
+  size,
 }: {
   reservationId: string;
+  // The model chosen on the home page's calendar, preselected on the next step.
+  size?: TrailerSize;
   initial: {
     dateRangeType: DateRangeType;
     start: string;
@@ -63,7 +66,7 @@ export function TrailerDateForm({
         setError(await apiErrorMessage(res, "Impossible d'enregistrer"));
         return;
       }
-      router.push(`/reservation/${reservationId}/disponibilites`);
+      router.push(`/reservation/${reservationId}/disponibilites${size ? `?size=${size}` : ""}`);
     } finally {
       setSubmitting(false);
     }

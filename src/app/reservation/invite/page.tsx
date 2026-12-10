@@ -53,6 +53,8 @@ function GuestReservationForm() {
     const qs = new URLSearchParams();
     if (pickupDate) qs.set("pickupDate", pickupDate);
     if (returnDate) qs.set("returnDate", returnDate);
+    const size = searchParams.get("size");
+    if (size) qs.set("size", size);
     const suffix = qs.toString() ? `?${qs}` : "";
     router.push(`/reservation/new${suffix}`);
   }

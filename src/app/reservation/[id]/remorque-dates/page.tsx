@@ -4,10 +4,19 @@ import { getCurrentClientId } from "@/lib/session";
 import { WizardShell } from "@/components/wizard/WizardShell";
 import { TrailerDateForm } from "@/components/forms/TrailerDateForm";
 import { stepIndexForSegment } from "@/lib/wizard";
+import { TRAILER_SIZE } from "@/lib/constants";
 import type { DateRangeType, DeliveryOption } from "@/lib/constants";
 
-export default async function RemorqueDatesPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RemorqueDatesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ size?: string }>;
+}) {
   const { id } = await params;
+  const { size: sizeParam } = await searchParams;
+  const size = TRAILER_SIZE.find((s) => s === sizeParam);
   const clientId = await getCurrentClientId();
   if (!clientId) redirect(`/login?callbackUrl=/reservation/${id}/remorque-dates`);
 
@@ -25,7 +34,7 @@ export default async function RemorqueDatesPage({ params }: { params: Promise<{ 
 
   return (
     <WizardShell step={stepIndexForSegment("remorque-dates")}>
-      <TrailerDateForm reservationId={id} initial={initial} />
+      <TrailerDateForm reservationId={id} initial={initial} size={size} />
     </WizardShell>
   );
 }

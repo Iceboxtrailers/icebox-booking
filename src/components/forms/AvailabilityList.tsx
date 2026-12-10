@@ -28,12 +28,15 @@ function recommendSize(tempNeed: TempNeed | null, volumeNeed: VolumeNeed | null)
 export function AvailabilityList({
   reservationId,
   candidates,
+  preferredSize,
   deliveryFeeCents,
   deliveryDistanceKm,
   deliveryTrips,
 }: {
   reservationId: string;
   candidates: AvailabilityCandidate[];
+  // The model chosen on the home page's calendar: its first candidate starts selected.
+  preferredSize?: TrailerSize;
   deliveryFeeCents: number;
   deliveryDistanceKm: number | null;
   deliveryTrips: number;
@@ -42,7 +45,10 @@ export function AvailabilityList({
   const captionId = useId();
   const tempQuestionId = useId();
   const volumeQuestionId = useId();
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(() => {
+    const index = preferredSize ? candidates.findIndex((c) => c.size === preferredSize) : -1;
+    return index >= 0 ? index : null;
+  });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 

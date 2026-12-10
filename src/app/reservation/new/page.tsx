@@ -2,20 +2,24 @@ import { redirect } from "next/navigation";
 import { getCurrentClientId } from "@/lib/session";
 import { startOrResumeReservation } from "@/lib/reservations/start";
 import { MarketingLayout } from "@/components/MarketingLayout";
+import { TRAILER_SIZE } from "@/lib/constants";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function NewReservationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pickupDate?: string; returnDate?: string }>;
+  searchParams: Promise<{ pickupDate?: string; returnDate?: string; size?: string }>;
 }) {
-  const { pickupDate, returnDate } = await searchParams;
+  const { pickupDate, returnDate, size: sizeParam } = await searchParams;
+  // The model chosen on the home page's calendar, kept for the next steps.
+  const size = TRAILER_SIZE.find((s) => s === sizeParam);
   const clientId = await getCurrentClientId();
   if (!clientId) {
     const qs = new URLSearchParams();
     if (pickupDate) qs.set("pickupDate", pickupDate);
     if (returnDate) qs.set("returnDate", returnDate);
+    if (size) qs.set("size", size);
     const suffix = qs.toString() ? `?${qs}` : "";
     redirect(`/login?callbackUrl=${encodeURIComponent(`/reservation/new${suffix}`)}`);
   }
@@ -45,5 +49,5 @@ export default async function NewReservationPage({
       </MarketingLayout>
     );
   }
-  redirect(`/reservation/${reservation.id}/remorque-dates`);
+  redirect(`/reservation/${reservation.id}/remorque-dates${size ? `?size=${size}` : ""}`);
 }

@@ -32,6 +32,8 @@ export const RATE_RULES = {
   // Staff resending a client's confirmation e-mail, per booking: enough to retry after a typo or an outage,
   // not enough to flood one client's inbox.
   resendConfirmation: { name: "resend-confirmation", limit: 5, windowSeconds: 60 * 60 },
+  // The public calendar and price: a visit asks a few times (months, then a price); this only stops a script.
+  publicAvailability: { name: "public-availability", limit: 300, windowSeconds: 10 * 60 },
 } satisfies Record<string, RateRule>;
 
 // The visitor's address as the hosting platform reports it (it replaces anything the visitor sent).

@@ -21,7 +21,7 @@ const STEPS = [
 export function HowItWorks() {
   return (
     <section className="mb-14">
-      <h2 className="font-heading mb-5 text-xl">Comment ça marche</h2>
+      <h2 className="mb-5 text-2xl font-semibold tracking-tight sm:text-3xl">Comment ça marche</h2>
 
       <div className="grid items-center gap-8 md:grid-cols-[minmax(0,260px)_1fr]">
         <Image

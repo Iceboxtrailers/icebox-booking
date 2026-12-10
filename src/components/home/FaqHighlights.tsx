@@ -7,7 +7,7 @@ export function FaqHighlights() {
   const items = FAQ_ITEMS.filter((item) => item.home);
   return (
     <section className="mb-14">
-      <h2 className="font-heading mb-5 text-xl">Avant de réserver</h2>
+      <h2 className="mb-5 text-2xl font-semibold tracking-tight sm:text-3xl">Avant de réserver</h2>
 
       <div className="space-y-2">
         {items.map((item) => (
