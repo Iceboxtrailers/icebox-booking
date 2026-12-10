@@ -20,7 +20,7 @@ export type WizardSegment = (typeof ALL_WIZARD_SEGMENTS)[number];
 // while it is switched off.
 export const WIZARD_STEPS: readonly string[] = [
   "Compte",
-  "Remorque et dates",
+  "Livraison",
   "Disponibilités",
   ...(DOCUMENTS_STEP_ENABLED ? ["Documents"] : []),
   "Contrat",

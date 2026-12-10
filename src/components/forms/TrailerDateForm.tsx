@@ -1,67 +1,54 @@
 "use client";
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
 import { FormError } from "@/components/forms/FormError";
+import { AddressInput } from "@/components/forms/AddressInput";
 import { apiErrorMessage } from "@/lib/api-client";
-import { addDays, fmt } from "@/lib/dates";
-import { DELIVERY_OPTION, DELIVERY_OPTION_LABEL_FR, FLEX_WINDOW_DAYS, deliveryTrips } from "@/lib/constants";
-import type { DateRangeType, DeliveryOption, TrailerSize } from "@/lib/constants";
+import { DELIVERY_OPTION_LABEL_FR, deliveryTrips } from "@/lib/constants";
+import type { DeliveryOption, TrailerSize } from "@/lib/constants";
+
+// The dates and the model are chosen on the home page's calendar: this step only asks whether the trailer must be
+// delivered and, if so, where.
+const TRAVEL_OPTIONS: DeliveryOption[] = ["delivery", "delivery_only", "return_only"];
 
 export function TrailerDateForm({
   reservationId,
   initial,
   size,
+  summary,
 }: {
   reservationId: string;
   // The model chosen on the home page's calendar, preselected on the next step.
   size?: TrailerSize;
-  initial: {
-    dateRangeType: DateRangeType;
-    start: string;
-    end: string;
-    usageLocation: string;
-    deliveryOption: DeliveryOption;
-  };
+  initial: { usageLocation: string; deliveryOption: DeliveryOption };
+  // "du 16 au 19 décembre 2026", shown with a link back to the calendar to change it.
+  summary: string;
 }) {
   const router = useRouter();
-  const rangeLabelId = useId();
-  const deliveryLabelId = useId();
-  const [dateRangeType, setDateRangeType] = useState<DateRangeType>(initial.dateRangeType);
-  const [start, setStart] = useState(initial.start);
-  const [end, setEnd] = useState(initial.end);
-  const [usageLocation, setUsageLocation] = useState(initial.usageLocation);
+  const needLabelId = useId();
+  const kindLabelId = useId();
   const [deliveryOption, setDeliveryOption] = useState<DeliveryOption>(initial.deliveryOption);
+  const [usageLocation, setUsageLocation] = useState(initial.usageLocation);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const needsTransport = deliveryTrips(deliveryOption) > 0;
   // The address is only asked when the trailer travels: a pickup at the depot needs none.
-  const canSubmit = Boolean(start && end && (!needsTransport || usageLocation.trim()));
+  const canSubmit = !needsTransport || usageLocation.trim().length > 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (end <= start) {
-      setError("La date de retour doit être après la date de ramassage");
-      return;
-    }
     setSubmitting(true);
     try {
       const res = await fetch(`/api/reservations/${reservationId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dateRangeType,
-          pickupDate: start,
-          returnDate: end,
-          flexWindowDays: dateRangeType === "flexible" ? FLEX_WINDOW_DAYS : 0,
-          usageLocation: needsTransport ? usageLocation : "",
-          deliveryOption,
-        }),
+        body: JSON.stringify({ usageLocation: needsTransport ? usageLocation : "", deliveryOption }),
       });
       if (!res.ok) {
         setError(await apiErrorMessage(res, "Impossible d'enregistrer"));
@@ -73,85 +60,67 @@ export function TrailerDateForm({
     }
   }
 
+  const choice = (active: boolean) =>
+    `rounded-md border px-4 py-2.5 text-[13px] ${active ? "border-navy bg-tint" : "border-border bg-white"}`;
+
   return (
     <form onSubmit={handleSubmit}>
-      <span id={rangeLabelId} className="mb-1 block text-[11px] uppercase tracking-wide text-muted">
-        Type de plage
+      <p className="mb-4 rounded-lg bg-subtle px-3 py-2 text-[13px]">
+        Votre location : <span className="font-medium">{summary}</span>.{" "}
+        <Link href={`/${size ? `?modele=${size}` : ""}#disponibilites`} className="text-navy underline">
+          Modifier mes dates
+        </Link>
+      </p>
+
+      <span id={needLabelId} className="mb-1 block text-[11px] uppercase tracking-wide text-muted">
+        Avez-vous besoin d&apos;une livraison ?
       </span>
-      <div role="group" aria-labelledby={rangeLabelId} className="mb-3.5 flex gap-2">
-        <button
-          type="button"
-          onClick={() => setDateRangeType("fixed")}
-          aria-pressed={dateRangeType === "fixed"}
-          className={`rounded-md border px-4 py-2.5 text-[13px] ${
-            dateRangeType === "fixed" ? "border-navy bg-tint" : "border-border bg-white"
-          }`}
-        >
-          Dates fixes
+      <div role="group" aria-labelledby={needLabelId} className="mb-3 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!needsTransport} onClick={() => setDeliveryOption("pickup")} className={choice(!needsTransport)}>
+          Non, je viens la chercher à Lévis
         </button>
         <button
           type="button"
-          onClick={() => setDateRangeType("flexible")}
-          aria-pressed={dateRangeType === "flexible"}
-          className={`rounded-md border px-4 py-2.5 text-[13px] ${
-            dateRangeType === "flexible" ? "border-navy bg-tint" : "border-border bg-white"
-          }`}
+          aria-pressed={needsTransport}
+          onClick={() => !needsTransport && setDeliveryOption("delivery")}
+          className={choice(needsTransport)}
         >
-          Flexible (±{FLEX_WINDOW_DAYS} jours)
+          Oui, livrez-la-moi
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Date de ramassage souhaitée">
-          <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
-        </Field>
-        <Field label="Date de retour souhaitée">
-          <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required />
-        </Field>
-      </div>
-
-      {dateRangeType === "flexible" && start && (
-        <div className="mb-3 text-[12px] text-muted">
-          Le site cherchera aussi des disponibilités entre {fmt(addDays(start, -FLEX_WINDOW_DAYS))} et{" "}
-          {fmt(addDays(start, FLEX_WINDOW_DAYS))}.
-        </div>
-      )}
-
-      <span id={deliveryLabelId} className="mb-1 block text-[11px] uppercase tracking-wide text-muted">
-        Ramassage ou livraison
-      </span>
-      <div role="group" aria-labelledby={deliveryLabelId} className="mb-2 flex flex-wrap gap-2">
-        {DELIVERY_OPTION.map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setDeliveryOption(option)}
-            aria-pressed={deliveryOption === option}
-            className={`rounded-md border px-4 py-2.5 text-[13px] ${
-              deliveryOption === option ? "border-navy bg-tint" : "border-border bg-white"
-            }`}
-          >
-            {DELIVERY_OPTION_LABEL_FR[option]}
-          </button>
-        ))}
-      </div>
       {needsTransport && (
-        <div className="mb-3 text-[12px] text-muted">
-          Les frais de transport sont calculés automatiquement selon la distance depuis Lévis (
-          {deliveryTrips(deliveryOption) === 2 ? "livraison et récupération" : "un seul trajet"}) et affichés à
-          l&apos;étape suivante.
-        </div>
-      )}
-
-      {needsTransport && (
-        <Field label="Adresse de livraison / récupération">
-          <Input
-            value={usageLocation}
-            onChange={(e) => setUsageLocation(e.target.value)}
-            placeholder="Numéro, rue, ville (adresse complète)"
-            required
-          />
-        </Field>
+        <>
+          <span id={kindLabelId} className="mb-1 block text-[11px] uppercase tracking-wide text-muted">
+            Type de livraison
+          </span>
+          <div role="group" aria-labelledby={kindLabelId} className="mb-2 flex flex-wrap gap-2">
+            {TRAVEL_OPTIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setDeliveryOption(option)}
+                aria-pressed={deliveryOption === option}
+                className={choice(deliveryOption === option)}
+              >
+                {DELIVERY_OPTION_LABEL_FR[option]}
+              </button>
+            ))}
+          </div>
+          <div className="mb-3 text-[12px] text-muted">
+            Les frais de transport sont calculés automatiquement selon la distance depuis Lévis (
+            {deliveryTrips(deliveryOption) === 2 ? "livraison et récupération" : "un seul trajet"}) et affichés à
+            l&apos;étape suivante.
+          </div>
+          <Field label="Adresse de livraison / récupération">
+            <AddressInput
+              value={usageLocation}
+              onChange={setUsageLocation}
+              placeholder="Commencez à taper : numéro, rue, ville"
+              required
+            />
+          </Field>
+        </>
       )}
 
       <FormError message={error} />

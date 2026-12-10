@@ -28,6 +28,8 @@ export const RATE_RULES = {
   upload: { name: "upload", limit: 20, windowSeconds: 60 * 60 },
   contract: { name: "contract", limit: 30, windowSeconds: 60 * 60 },
   maps: { name: "maps", limit: 20, windowSeconds: 60 * 60 },
+  // Address suggestions while typing (one paid Google call per pause in typing, a whole typing session billed once).
+  addressSuggest: { name: "address-suggest", limit: 200, windowSeconds: 60 * 60 },
   passwordChange: { name: "password-change", limit: 10, windowSeconds: 15 * 60 },
   // Staff resending a client's confirmation e-mail, per booking: enough to retry after a typo or an outage,
   // not enough to flood one client's inbox.

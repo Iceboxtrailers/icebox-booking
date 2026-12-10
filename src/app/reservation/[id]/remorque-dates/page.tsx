@@ -5,7 +5,8 @@ import { WizardShell } from "@/components/wizard/WizardShell";
 import { TrailerDateForm } from "@/components/forms/TrailerDateForm";
 import { stepIndexForSegment } from "@/lib/wizard";
 import { TRAILER_SIZE } from "@/lib/constants";
-import type { DateRangeType, DeliveryOption } from "@/lib/constants";
+import type { DeliveryOption } from "@/lib/constants";
+import { fmt } from "@/lib/dates";
 
 export default async function RemorqueDatesPage({
   params,
@@ -24,17 +25,17 @@ export default async function RemorqueDatesPage({
   if (!reservation || reservation.clientId !== clientId) notFound();
   if (reservation.status !== "pending") redirect(`/reservation/${id}/confirmation`);
 
+  // The dates come from the calendar on the home page: without them, that is where the client goes.
+  if (!reservation.pickupDate || !reservation.returnDate) redirect("/#disponibilites");
+  const summary = `du ${fmt(reservation.pickupDate.toISOString().slice(0, 10))} au ${fmt(reservation.returnDate.toISOString().slice(0, 10))}`;
   const initial = {
-    dateRangeType: (reservation.dateRangeType as DateRangeType) ?? "fixed",
-    start: reservation.pickupDate ? reservation.pickupDate.toISOString().slice(0, 10) : "",
-    end: reservation.returnDate ? reservation.returnDate.toISOString().slice(0, 10) : "",
     usageLocation: reservation.usageLocation ?? "",
     deliveryOption: (reservation.deliveryOption as DeliveryOption) ?? "pickup",
   };
 
   return (
     <WizardShell step={stepIndexForSegment("remorque-dates")}>
-      <TrailerDateForm reservationId={id} initial={initial} size={size} />
+      <TrailerDateForm reservationId={id} initial={initial} size={size} summary={summary} />
     </WizardShell>
   );
 }
