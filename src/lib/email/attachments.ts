@@ -6,11 +6,7 @@ import type { EmailAttachment } from "./types";
 // (the protected link itself can't be opened by a guest without an account).
 export async function loadContractAttachment(pdfUrl: string | null | undefined): Promise<EmailAttachment | null> {
   if (!pdfUrl) return null;
-  const path = pdfUrl
-    .replace(/^\/api\/files\//, "")
-    .split("/")
-    .map(decodeURIComponent)
-    .join("/");
+  const path = storagePathOfUrl(pdfUrl);
   try {
     const content = await getStorage().read(path);
     return { filename: "Contrat-de-location-IceBox.pdf", content, contentType: "application/pdf" };
@@ -18,4 +14,13 @@ export async function loadContractAttachment(pdfUrl: string | null | undefined):
     console.error("Could not load contract PDF for email attachment", error);
     return null;
   }
+}
+
+// "/api/files/contracts/<id>.pdf" -> "contracts/<id>.pdf": where a stored file is, from the address the app gives it.
+export function storagePathOfUrl(url: string): string {
+  return url
+    .replace(/^\/api\/files\//, "")
+    .split("/")
+    .map(decodeURIComponent)
+    .join("/");
 }

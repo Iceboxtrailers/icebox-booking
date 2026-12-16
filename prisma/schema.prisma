@@ -161,6 +161,7 @@ model Reservation {
   contract Contract?
   payments Payment[]
   returnInspection ReturnInspection?
+  inspections      Inspection[]
 
   @@index([trailerId, pickupDate, returnDate])
   @@map("reservations")
@@ -230,6 +231,91 @@ model ReturnInspection {
   reservation Reservation @relation(fields: [reservationId], references: [id])
 
   @@map("return_inspections")
+}
+
+// A guided inspection of a trailer at the handover ("remise") or at the return ("retour"): the checklist, the
+// readings, the client's signature and who did it. The photos, the signature image and the PDF report are kept in
+// SharePoint only (src/lib/providers/sharepoint): these rows hold their names and links, a few KB per rental.
+model Inspection {
+  id            String @id @default(cuid())
+  reservationId String
+  kind          String // handover | return
+  status        String @default("draft") // draft | completed
+
+  // { [pointId]: { state: "ok" | "issue" | "na", note?: string } } (src/lib/inspections/checklist.ts)
+  checklist Json @default("{}")
+  // temperatureC, setpointC, products, productsKind, instructionsGiven, accessories
+  readings  Json @default("{}")
+  notes     String?
+
+  // The client's signature at the end, or why nobody could sign. The image waits here (a PNG as a data URL) only
+  // until it is filed in SharePoint.
+  signerName         String?
+  signedAt           DateTime?
+  clientReserves     String?
+  clientAbsentReason String?
+  signatureData      String?
+  signatureItemId    String?
+
+  // The unit as it was when the inspection started, and where its files go: the rental's folder (shared by the
+  // handover and the return, created once) in the SharePoint library `driveId`.
+  trailerName  String
+  trailerSize  String
+  rentalFolder String
+  driveId      String?
+
+  startedByAdminId   String?
+  completedByAdminId String?
+  completedAt        DateTime?
+
+  // What is filed at the end: the report and the copy of the contract. filingStatus: pending | filed | failed
+  filingStatus String  @default("pending")
+  filingError  String?
+  reportItemId String?
+  reportUrl    String?
+  contractCopy String? // signed | unsigned: the copy of the contract filed with the rental
+
+  // Return only: the amount the owner claims from the deposit, sent to the client before any capture (article 7).
+  claimAmountCents  Int?
+  claimDetails      String?
+  claimSentAt       DateTime?
+  observationsUntil DateTime?
+  clientNotifiedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reservation Reservation       @relation(fields: [reservationId], references: [id])
+  photos      InspectionPhoto[]
+
+  @@unique([reservationId, kind])
+  @@map("inspections")
+}
+
+// One photo of an inspection, kept in SharePoint. `slot` is the angle ("avant"... "pneus"), "assurance", or a key
+// chosen by the phone for a close-up of a problem or a free photo; `seq` numbers those in their file names.
+model InspectionPhoto {
+  id           String    @id @default(cuid())
+  inspectionId String
+  kind         String // angle | issue | insurance | extra
+  slot         String
+  pointId      String?
+  seq          Int?
+  fileName     String
+  status       String    @default("uploading") // uploading | uploaded
+  sizeBytes    Int?
+  driveItemId  String?
+  webUrl       String?
+  takenAt      DateTime?
+  uploadedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@unique([inspectionId, slot])
+  @@unique([inspectionId, fileName])
+  @@map("inspection_photos")
 }
 
 // Single-row (id "quickbooks") link to the company's QuickBooks Online file.

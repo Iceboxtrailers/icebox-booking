@@ -64,6 +64,7 @@ you need, then sign in at `/admin/login`.
 | `clients.test.ts` | one account per e-mail, guests may share one, the partial index stays |
 | `contract-delivery.test.ts` | the contract carries the delivery set on the booking; an unsigned contract is made again when the terms change, a signed one never |
 | `quickbooks.test.ts` | the invoice lines (rental + transport) sent to a fake Intuit, links forgotten when the company changes, what the reservation sheet says |
+| `inspections.test.ts` | handover and return inspections on the phone (SharePoint simulated): the files of a rental and their names, what is missing, the deposit hold, two phones at once, close-ups, new damage at the return, the claim and its observation period, the result e-mail, filing that fails then succeeds |
 
 When you change one of those behaviours, change its test too. When you add a query that is more than a plain
 `findMany`, add a test here. A good test fails when the code is broken on purpose (remove the `FOR UPDATE` in

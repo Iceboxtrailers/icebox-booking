@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Camera, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Input";
@@ -15,6 +17,11 @@ import type { AdminRole, DepositStatus } from "@/lib/constants";
 import { resizeImageForUpload } from "@/lib/client/image";
 
 export type PanelInspection = { status: string; photoPaths: string[]; notes: string | null } | null;
+
+// The inspections done on the phone (once SharePoint is connected): they replace the handover button and the return
+// photos of this sheet.
+export type PhoneInspection = { id: string; status: string; filingStatus: string };
+export type PhoneInspections = { enabled: boolean; handover: PhoneInspection | null; return: PhoneInspection | null };
 
 export type PanelChange = {
   reservationStatus?: string;
@@ -40,6 +47,7 @@ export function DepositInspectionPanel({
   depositAmountCents,
   depositExpiresAt,
   inspection,
+  phone = { enabled: false, handover: null, return: null },
   onChange,
 }: {
   reservationId: string;
@@ -50,6 +58,7 @@ export function DepositInspectionPanel({
   depositAmountCents: number;
   depositExpiresAt: string | null;
   inspection: PanelInspection;
+  phone?: PhoneInspections;
   onChange: (patch: PanelChange) => void;
 }) {
   const base = `/api/admin/reservations/${reservationId}`;
@@ -57,6 +66,7 @@ export function DepositInspectionPanel({
   const active = reservationStatus === "confirmed" || reservationStatus === "in_progress";
 
   const { confirm, dialog } = useConfirm();
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canSendLink, setCanSendLink] = useState(false);
@@ -68,6 +78,9 @@ export function DepositInspectionPanel({
   const [notes, setNotes] = useState(inspection?.notes ?? "");
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Owner: a trailer that leaves without the handover inspection, and why (written to the journal).
+  const [withoutInspection, setWithoutInspection] = useState(false);
+  const [handoverReason, setHandoverReason] = useState("");
 
   const photoPaths = inspection?.photoPaths ?? [];
   const inspectionStatus = inspection?.status ?? "pending";
@@ -125,10 +138,11 @@ export function DepositInspectionPanel({
     const { res, data } = await call(base, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "in_progress", ...extra }),
+      body: JSON.stringify({ status: "in_progress", ...extra, ...(phone.enabled ? { handoverReason } : {}) }),
     });
     if (res.ok) {
       setNeedsWaiver(false);
+      setWithoutInspection(false);
       onChange({ reservationStatus: "in_progress" });
       return;
     }
@@ -142,7 +156,21 @@ export function DepositInspectionPanel({
     setError(data.error ?? "Impossible de marquer la remise");
   }
 
-  async function captureFees() {
+  // Opens the handover or return inspection on this phone (the one already started, if any).
+  async function openInspection(kind: "handover" | "return") {
+    const { res, data } = await call("/api/admin/inspections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reservationId, kind }),
+    });
+    if (!res.ok) {
+      setError(data.error ?? "Impossible d'ouvrir l'inspection");
+      return;
+    }
+    router.push(`/dashboard/inspections/${data.id}`);
+  }
+
+  async function captureFees(acknowledgeObservationDelay = false) {
     const amountCents = feeAmountDollars ? Math.round(parseFloat(feeAmountDollars) * 100) : undefined;
     if (amountCents !== undefined && (!Number.isFinite(amountCents) || amountCents <= 0)) {
       setError("Montant invalide");
@@ -151,8 +179,14 @@ export function DepositInspectionPanel({
     const { res, data } = await call(`${base}/deposit/capture`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amountCents }),
+      body: JSON.stringify({ amountCents, ...(acknowledgeObservationDelay ? { acknowledgeObservationDelay } : {}) }),
     });
+    if (res.status === 409 && (data.code === "claim_not_sent" || data.code === "observation_period")) {
+      if (await confirm(`${data.error}.\n\nPrélever quand même ?`, { confirmLabel: "Prélever quand même", danger: true })) {
+        await captureFees(true);
+      }
+      return;
+    }
     if (!res.ok) {
       setError(data.error ?? "Impossible de prélever le dépôt");
       return;
@@ -305,14 +339,73 @@ export function DepositInspectionPanel({
               onChange={(e) => setFeeAmountDollars(e.target.value)}
               className="flex-1"
             />
-            <Button type="button" variant="cta" onClick={captureFees} disabled={pending}>
+            <Button type="button" variant="cta" onClick={() => captureFees()} disabled={pending}>
               {pending ? "..." : "Prélever"}
             </Button>
           </div>
         )}
       </div>
 
-      {reservationStatus === "confirmed" && (
+      {reservationStatus === "confirmed" && phone.enabled && (
+        <div className="rounded-lg border border-border-light bg-subtle p-3 text-[13px]">
+          <div className="font-medium">Remise de la remorque</div>
+          <div className="mb-2 text-muted">
+            La remise se fait par l&apos;inspection sur le téléphone : photos, grille, signature du client. La location commence
+            à la fin de l&apos;inspection, si la retenue du dépôt est active.
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="cta" size="sm" disabled={pending} onClick={() => openInspection("handover")}>
+              <ClipboardCheck size={14} aria-hidden />
+              {phone.handover ? "Reprendre l'inspection de remise" : "Faire l'inspection de remise"}
+            </Button>
+            {isOwner && (
+              <button type="button" className={btn} disabled={pending} onClick={() => setWithoutInspection((v) => !v)}>
+                Remise sans inspection (propriétaire)
+              </button>
+            )}
+          </div>
+          {isOwner && withoutInspection && (
+            <div className="mt-2.5 border-t border-border-light pt-2.5">
+              <label className="mb-1 block text-[12px] text-muted" htmlFor={`handover-reason-${reservationId}`}>
+                Pourquoi la remorque part-elle sans inspection ? (inscrit au journal)
+              </label>
+              <textarea
+                id={`handover-reason-${reservationId}`}
+                value={handoverReason}
+                onChange={(e) => setHandoverReason(e.target.value)}
+                rows={2}
+                className="mb-2 w-full rounded-md border border-border px-3 py-2 text-[13px] outline-none focus:border-navy"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={pending || handoverReason.trim().length < 3}
+                  onClick={() => startRental()}
+                >
+                  {pending ? "..." : "Confirmer la remise sans inspection"}
+                </button>
+                {needsWaiver && (
+                  <button
+                    type="button"
+                    className={btn}
+                    disabled={pending}
+                    onClick={async () => {
+                      if (await confirm("Confirmer que le dépôt a été pris autrement (virement, comptant) ?")) {
+                        void startRental({ waiveDeposit: true });
+                      }
+                    }}
+                  >
+                    Dépôt pris autrement (propriétaire)
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {reservationStatus === "confirmed" && !phone.enabled && (
         <div className="rounded-lg border border-border-light bg-subtle p-3 text-[13px]">
           <div className="font-medium">Remise de la remorque</div>
           <div className="mb-2 text-muted">
@@ -340,7 +433,61 @@ export function DepositInspectionPanel({
         </div>
       )}
 
-      {(active || inspectionStatus !== "pending" || reservationStatus === "completed") && (
+      {phone.handover?.status === "completed" && (
+        <div className="text-[13px]">
+          <Link href={`/dashboard/inspections/${phone.handover.id}`} className="text-navy underline">
+            Voir l&apos;inspection de remise
+          </Link>
+          {phone.handover.filingStatus === "failed" && <span className="ml-2 text-warn-text">— pas encore classée dans SharePoint</span>}
+        </div>
+      )}
+
+      {phone.enabled && photoPaths.length === 0 && (reservationStatus === "in_progress" || phone.return) && (
+        <div className="rounded-lg border border-border-light bg-subtle p-3 text-[13px]">
+          <div className="font-medium">Inspection au retour</div>
+          {phone.return?.status !== "completed" ? (
+            <>
+              <div className="mb-2 text-muted">
+                Les 8 photos et la grille du retour, comparées à la remise sur le téléphone. Le dépôt se décide ensuite.
+              </div>
+              {reservationStatus === "in_progress" && (
+                <Button type="button" variant="cta" size="sm" disabled={pending} onClick={() => openInspection("return")}>
+                  <ClipboardCheck size={14} aria-hidden />
+                  {phone.return ? "Reprendre l'inspection de retour" : "Faire l'inspection de retour"}
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="mb-2 text-muted">
+                {inspectionStatus === "accepted" || reservationStatus === "completed"
+                  ? "Retour accepté."
+                  : inspectionStatus === "issue"
+                    ? "Nouveau dommage constaté : décision du propriétaire (accepter, ou réclamer un montant au client)."
+                    : "Retour inspecté, sans nouveau dommage : le retour peut être accepté (la retenue est alors libérée)."}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link href={`/dashboard/inspections/${phone.return.id}`} className={btn}>
+                  Voir l&apos;inspection et comparer
+                </Link>
+                {inspectionStatus !== "accepted" && reservationStatus === "in_progress" && (
+                  <Button
+                    type="button"
+                    variant="cta"
+                    size="sm"
+                    disabled={pending || (inspectionStatus === "issue" && !isOwner)}
+                    onClick={acceptReturn}
+                  >
+                    {pending ? "..." : "Retour accepté"}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {!(phone.enabled && photoPaths.length === 0) && (active || inspectionStatus !== "pending" || reservationStatus === "completed") && (
         <div className="rounded-lg border border-border-light bg-subtle p-3 text-[13px]">
           <div className="font-medium">Inspection au retour</div>
 

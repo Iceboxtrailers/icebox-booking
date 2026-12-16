@@ -6,9 +6,11 @@ import { MIN_INSPECTION_PHOTOS } from "@/lib/constants";
 import { adminInspectionSchema } from "@/lib/validation";
 import { latestAuthorizedDepositPayment, lockDeposit, unlockDeposit } from "@/lib/deposits";
 import { logAudit } from "@/lib/audit";
+import { sendReturnResult } from "@/lib/inspections/notify";
 
 // "Retour accepté": validates the inspection (photos required) and releases the
-// deposit hold. The deposit is only ever released after photos exist.
+// deposit hold. The deposit is only ever released after photos exist: the return
+// inspection done on the phone, or (before it) at least 4 photos on the sheet.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const guard = await requireAdmin();
   if (guard.error) return guard.error;
@@ -34,8 +36,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (inspection?.status === "issue" && admin.role !== "owner") {
     return NextResponse.json({ error: "Un problème a été signalé : décision du propriétaire requise" }, { status: 403 });
   }
-  const photoCount = inspection?.photoPaths.length ?? 0;
-  if (photoCount < MIN_INSPECTION_PHOTOS) {
+  const phoneInspection = await prisma.inspection.findUnique({
+    where: { reservationId_kind: { reservationId: id, kind: "return" } },
+    select: { status: true, _count: { select: { photos: true } } },
+  });
+  if (phoneInspection?.status === "draft") {
+    return NextResponse.json({ error: "Terminez d'abord l'inspection de retour", code: "return_inspection_open" }, { status: 409 });
+  }
+  const inspectedOnPhone = phoneInspection?.status === "completed";
+  const photoCount = inspectedOnPhone ? phoneInspection._count.photos : (inspection?.photoPaths.length ?? 0);
+  if (!inspectedOnPhone && photoCount < MIN_INSPECTION_PHOTOS) {
     return NextResponse.json(
       { error: `Au moins ${MIN_INSPECTION_PHOTOS} photos sont requises (${photoCount} enregistrée${photoCount > 1 ? "s" : ""})` },
       { status: 400 },
@@ -68,15 +78,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const now = new Date();
-  await prisma.returnInspection.update({
+  const accepted = {
+    status: "accepted",
+    notes: parsed.data.notes || inspection?.notes || null,
+    inspectedByAdminId: admin.id,
+    inspectedAt: now,
+    depositReleasedAt: releasedTransactionId ? now : null,
+  };
+  await prisma.returnInspection.upsert({
     where: { reservationId: id },
-    data: {
-      status: "accepted",
-      notes: parsed.data.notes || inspection?.notes || null,
-      inspectedByAdminId: admin.id,
-      inspectedAt: now,
-      depositReleasedAt: releasedTransactionId ? now : null,
-    },
+    create: { reservationId: id, photoPaths: [], ...accepted },
+    update: accepted,
   });
   await prisma.reservation.update({ where: { id }, data: { status: "completed" } });
 
@@ -84,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     action: "inspection_accepted",
     reservationId: id,
     actor: { type: "admin", id: admin.id },
-    details: { photoCount, depositReleased: Boolean(releasedTransactionId) },
+    details: { photoCount, depositReleased: Boolean(releasedTransactionId), ...(inspectedOnPhone ? { phoneInspection: true } : {}) },
   });
   if (releasedTransactionId) {
     await logAudit({
@@ -93,6 +105,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       actor: { type: "admin", id: admin.id },
       details: { transactionId: releasedTransactionId, via: "inspection_accepted" },
     });
+  }
+
+  // Article 7: the client gets the result of the inspection (and the release of the hold) with the return report.
+  // Not after a charge: the client already had the breakdown, and "nothing is due" would be wrong.
+  if (inspectedOnPhone && reservation.depositStatus !== "captured") {
+    await sendReturnResult(id, { type: "admin", id: admin.id }, Boolean(releasedTransactionId));
   }
 
   return NextResponse.json({

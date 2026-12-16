@@ -10,6 +10,8 @@ import { getConfirmationEmailProblem } from "@/lib/reservations/confirmation-ema
 import { adminReservationUpdateSchema } from "@/lib/validation";
 import { refreshContractAfterTermsChange } from "@/lib/reservations/contract-refresh";
 import { resolveDeliveryTerms } from "@/lib/reservations/delivery-terms";
+import { checkHandoverDeposit } from "@/lib/reservations/handover";
+import { inspectionsEnabled } from "@/lib/providers/sharepoint";
 import type { DeliveryTerms } from "@/lib/reservations/delivery-terms";
 import type { DeliveryOption } from "@/lib/constants";
 
@@ -33,12 +35,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       trailer: true,
       contract: { select: { pdfUrl: true, signatureStatus: true } },
       returnInspection: true,
+      inspections: { select: { id: true, kind: true, status: true, filingStatus: true, claimSentAt: true } },
     },
   });
   if (!reservation) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   return NextResponse.json({
     ...reservation,
+    // The handover and return are inspected on the phone once SharePoint is connected.
+    inspectionsEnabled: inspectionsEnabled(),
     documents: await getClientDocuments(reservation.clientId),
     // Why the client's confirmation e-mail did not go out the last time, if it did not.
     confirmationEmailProblem: await getConfirmationEmailProblem(reservation.id),
@@ -69,6 +74,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     returnTime,
     acknowledgeDepositExpiry,
     waiveDeposit,
+    handoverReason,
     deliveryOption,
     usageLocation,
     deliveryFeeCents,
@@ -93,44 +99,34 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   }
 
-  // No trailer leaves without an active deposit hold.
-  if (rest.status === "in_progress" && existing.status !== "in_progress") {
-    if (waiveDeposit) {
+  // No trailer leaves without an active deposit hold. Once the inspections are on (SharePoint connected), a rental
+  // starts with the handover inspection ("Terminer la remise"); only the owner may start one without it, with a reason.
+  const startsRental = rest.status === "in_progress" && existing.status !== "in_progress";
+  const withoutInspection = startsRental && inspectionsEnabled();
+  if (startsRental) {
+    if (withoutInspection) {
       if (admin.role !== "owner") {
-        return NextResponse.json({ error: "Seul le propriétaire peut dispenser le dépôt" }, { status: 403 });
+        return NextResponse.json(
+          { error: "La remise se fait par l'inspection de remise (menu Inspections)", code: "handover_inspection_required" },
+          { status: 403 },
+        );
       }
+      if (!handoverReason || handoverReason.trim().length < 3) {
+        return NextResponse.json(
+          { error: "Indiquez pourquoi la remorque part sans inspection de remise", code: "handover_reason_required" },
+          { status: 400 },
+        );
+      }
+    }
+    const decision = checkHandoverDeposit(existing, { role: admin.role, waiveDeposit, acknowledgeDepositExpiry });
+    if (!decision.ok) return NextResponse.json({ error: decision.error, code: decision.code }, { status: decision.status });
+    if (decision.waived) {
       await logAudit({
         action: "departure_deposit_waived",
         reservationId: id,
         actor: { type: "admin", id: admin.id },
         details: { depositStatus: existing.depositStatus },
       });
-    } else if (existing.depositStatus !== "authorized") {
-      return NextResponse.json(
-        {
-          error: "Aucun dépôt retenu : placez la retenue avant la remise de la remorque",
-          code: "deposit_required",
-        },
-        { status: 409 },
-      );
-    } else if (existing.depositExpiresAt && existing.depositExpiresAt < new Date()) {
-      return NextResponse.json(
-        { error: "La retenue a expiré : renouvelez-la avant la remise", code: "deposit_required" },
-        { status: 409 },
-      );
-    } else if (
-      existing.depositExpiresAt &&
-      existing.returnDate &&
-      existing.depositExpiresAt < existing.returnDate &&
-      !acknowledgeDepositExpiry
-    ) {
-      return NextResponse.json(
-        {
-          error: "La retenue expire avant la date de retour : un renouvellement sera nécessaire pendant la location",
-          code: "deposit_expires_before_return",
-        },
-        { status: 409 },
-      );
     }
   }
 
@@ -199,6 +195,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   } else {
     updated = await applyUpdate(prisma);
+  }
+
+  if (withoutInspection) {
+    await logAudit({
+      action: "handover_without_inspection",
+      reservationId: id,
+      actor: { type: "admin", id: admin.id },
+      details: { reason: handoverReason!.trim().slice(0, 500) },
+    });
   }
 
   if (rest.status === "confirmed" && existing.status !== "confirmed") {

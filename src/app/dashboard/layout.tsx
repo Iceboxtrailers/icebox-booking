@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { SignOutButton } from "@/components/admin/SignOutButton";
 import { DashboardNav } from "@/components/admin/DashboardNav";
 import { adminPwaMetadata, adminPwaViewport } from "@/lib/admin-pwa-metadata";
+import { inspectionsEnabled } from "@/lib/providers/sharepoint";
 
 export const metadata = adminPwaMetadata;
 export const viewport = adminPwaViewport;
@@ -28,7 +29,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       </header>
       {/* From "md" up the menu is a column on the left; on phones it is a button above the page. */}
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 md:flex-row md:gap-8">
-        <DashboardNav role={admin.role} problemCount={problemCount} />
+        <DashboardNav role={admin.role} problemCount={problemCount} inspections={inspectionsEnabled()} />
         <main className="min-w-0 flex-1 md:py-1">{children}</main>
       </div>
     </div>

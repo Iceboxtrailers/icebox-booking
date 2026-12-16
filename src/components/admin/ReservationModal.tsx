@@ -13,7 +13,13 @@ import { ClientDocumentsPanel } from "@/components/admin/ClientDocumentsPanel";
 import { ConfirmationEmailPanel } from "@/components/admin/ConfirmationEmailPanel";
 import { QuickBooksInvoicePanel } from "@/components/admin/QuickBooksInvoicePanel";
 import { ClientModal } from "@/components/admin/ClientModal";
-import { DepositInspectionPanel, type PanelChange, type PanelInspection } from "@/components/admin/DepositInspectionPanel";
+import {
+  DepositInspectionPanel,
+  type PanelChange,
+  type PanelInspection,
+  type PhoneInspection,
+  type PhoneInspections,
+} from "@/components/admin/DepositInspectionPanel";
 import type { ClientDocument } from "@/lib/admin/documents";
 import { computeTotalCents } from "@/lib/pricing";
 import { totalAfterFeeChange } from "@/lib/reservations/delivery-terms";
@@ -96,6 +102,7 @@ export function ReservationModal({
   const [depositAmountCents, setDepositAmountCents] = useState(0);
   const [depositExpiresAt, setDepositExpiresAt] = useState<string | null>(null);
   const [inspection, setInspection] = useState<PanelInspection>(null);
+  const [phoneInspections, setPhoneInspections] = useState<PhoneInspections>({ enabled: false, handover: null, return: null });
 
   // Edit mode: the licence and insurance proof the client uploaded, checked by staff.
   const [documents, setDocuments] = useState<ClientDocument[]>([]);
@@ -160,6 +167,12 @@ export function ReservationModal({
             }
           : null,
       );
+      const phone = (data.inspections ?? []) as (PhoneInspection & { kind: string })[];
+      setPhoneInspections({
+        enabled: Boolean(data.inspectionsEnabled),
+        handover: phone.find((i) => i.kind === "handover") ?? null,
+        return: phone.find((i) => i.kind === "return") ?? null,
+      });
       setLoading(false);
     })();
     return () => {
@@ -458,6 +471,7 @@ export function ReservationModal({
                 depositAmountCents={depositAmountCents}
                 depositExpiresAt={depositExpiresAt}
                 inspection={inspection}
+                phone={phoneInspections}
                 onChange={handlePanelChange}
               />
             )}

@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DashboardNav } from "@/components/admin/DashboardNav";
 
-const html = (role: "owner" | "employee", problemCount = 0) => renderToStaticMarkup(createElement(DashboardNav, { role, problemCount }));
+const html = (role: "owner" | "employee", problemCount = 0, inspections = false) =>
+  renderToStaticMarkup(createElement(DashboardNav, { role, problemCount, inspections }));
 const labels = (markup: string) => [...markup.matchAll(/<(?:a|button)[^>]*>(.*?)<\/(?:a|button)>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
 
 describe("the console menu", () => {
@@ -25,6 +26,14 @@ describe("the console menu", () => {
       ["Tableau de bord", "Sécurité"],
     );
     assert.ok(!employee.includes("Analyse"));
+  });
+
+  it("adds the inspections for everyone once SharePoint is connected", () => {
+    assert.deepEqual(
+      labels(html("employee", 0, true)).filter((label) => label && label !== "Menu"),
+      ["Tableau de bord", "Inspections", "Sécurité"],
+    );
+    assert.ok(html("owner", 0, true).includes('href="/dashboard/inspections"'));
   });
 
   it("shows the problems of the journal next to its entry, and says them to a screen reader", () => {

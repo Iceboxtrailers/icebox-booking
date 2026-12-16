@@ -126,3 +126,77 @@ export function contactRequestEmail(p: { topic: string; name: string; email: str
     <p>${escapeHtml(p.message).replace(/\n/g, "<br>")}</p>`);
   return { subject, html };
 }
+
+// ---- inspections (article 7 of the contract) ----------------------------------------------------------------------
+
+const lines = (text: string) => escapeHtml(text).replace(/\r?\n/g, "<br>");
+
+// The result of the return inspection when nothing is owed: what article 7 asks within 2 working days, with the
+// release of the hold confirmed.
+export function returnResultEmail(p: { firstName: string; trailerLabel: string; inspectedOn: string; depositReleased: boolean; hasReport: boolean }) {
+  const subject = "Retour de votre remorque : inspection terminée — IceBox";
+  const html = wrap(`
+    ${heading("Inspection du retour")}
+    <p>Bonjour ${escapeHtml(p.firstName)},</p>
+    <p>Nous avons inspecté la remorque ${escapeHtml(p.trailerLabel)} le ${escapeHtml(p.inspectedOn)} : aucune somme n'est due.</p>
+    ${p.depositReleased ? "<p>Nous avons demandé la libération de la retenue de votre dépôt de sécurité. Le délai pour que le montant redevienne disponible dépend de votre banque.</p>" : ""}
+    ${p.hasReport ? "<p>Le rapport d'inspection, avec les photos de la remise et du retour, est joint à ce courriel (PDF).</p>" : ""}
+    <p>Merci d'avoir loué chez ICEBOX. Pour toute question, répondez simplement à ce courriel.</p>`);
+  return { subject, html };
+}
+
+// Before any charge on the deposit (article 7): the damage found, the amount and its breakdown, the photos (in the
+// report) and the time the client has to answer.
+export function depositClaimEmail(p: {
+  firstName: string;
+  trailerLabel: string;
+  inspectedOn: string;
+  damages: { label: string; note: string }[];
+  amountCents: number;
+  details: string;
+  observationsUntil: string;
+  hasReport: boolean;
+}) {
+  const subject = "Retour de votre remorque : constat et décompte — IceBox";
+  const html = wrap(`
+    ${heading("Constat au retour")}
+    <p>Bonjour ${escapeHtml(p.firstName)},</p>
+    ${
+      p.damages.length
+        ? `<p>À l'inspection du retour de la remorque ${escapeHtml(p.trailerLabel)}, le ${escapeHtml(p.inspectedOn)}, nous avons constaté ce qui suit, absent à la remise :</p>
+    <ul>${p.damages.map((d) => `<li><strong>${escapeHtml(d.label)}</strong>${d.note ? ` : ${escapeHtml(d.note)}` : ""}</li>`).join("")}</ul>`
+        : `<p>À l'inspection du retour de la remorque ${escapeHtml(p.trailerLabel)}, le ${escapeHtml(p.inspectedOn)}, nous avons constaté ce que détaille le décompte ci-dessous.</p>`
+    }
+    <p><strong>Montant réclamé sur votre dépôt de sécurité : ${money(p.amountCents)} $</strong></p>
+    <p><strong>Décompte :</strong><br>${lines(p.details)}</p>
+    ${p.hasReport ? "<p>Le rapport d'inspection, avec les photos de la remise et du retour, est joint à ce courriel (PDF).</p>" : ""}
+    <p>Vous pouvez nous faire part de vos observations jusqu'au <strong>${escapeHtml(p.observationsUntil)}</strong>, en répondant à ce courriel ou au 581 889-2093. Sans entente d'ici là, ce montant sera prélevé sur la retenue de votre dépôt et le reste de la retenue sera libéré.</p>
+    <p style="font-size: 13px;">Comme le prévoit l'article 7 de votre contrat, l'usure normale et les dommages déjà présents à la remise sont exclus.</p>`);
+  return { subject, html };
+}
+
+// To the team when a return shows new damage: the hold stays, the owner decides.
+export function internalReturnDamageEmail(p: {
+  trailerName: string;
+  clientLabel: string;
+  reference: string;
+  inspectedOn: string;
+  inspector: string;
+  damages: { label: string; note: string }[];
+  decideBy: string;
+  adminUrl: string;
+}) {
+  const subject = `Dommage au retour — ${p.trailerName} — ${p.clientLabel}`.replace(/[\r\n]+/g, " ");
+  const html = wrap(`
+    ${heading("Nouveau dommage au retour")}
+    <ul>
+      <li><strong>Remorque :</strong> ${escapeHtml(p.trailerName)}</li>
+      <li><strong>Locataire :</strong> ${escapeHtml(p.clientLabel)} (réf. ${escapeHtml(p.reference)})</li>
+      <li><strong>Inspection :</strong> ${escapeHtml(p.inspectedOn)}, par ${escapeHtml(p.inspector)}</li>
+    </ul>
+    <p><strong>Nouveaux dommages :</strong></p>
+    <ul>${p.damages.map((d) => `<li><strong>${escapeHtml(d.label)}</strong>${d.note ? ` : ${escapeHtml(d.note)}` : ""}</li>`).join("")}</ul>
+    <p>La retenue du dépôt est maintenue. Au propriétaire de décider : accepter le retour, ou réclamer un montant (le client reçoit alors les photos, le rapport et le décompte, et a 2 jours ouvrables pour répondre). Résultat à transmettre au client d'ici le ${escapeHtml(p.decideBy)} (article 7).</p>
+    ${buttonLink(p.adminUrl, "Comparer la remise et le retour")}`);
+  return { subject, html };
+}

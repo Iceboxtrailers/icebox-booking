@@ -5,6 +5,7 @@ import { getPaymentProvider } from "@/lib/providers/payment";
 import { adminDepositCaptureSchema } from "@/lib/validation";
 import { latestAuthorizedDepositPayment, lockDeposit, unlockDeposit } from "@/lib/deposits";
 import { logAudit } from "@/lib/audit";
+import { quebecDateTime } from "@/lib/inspections/quebec-time";
 
 // Charging any part of the deposit is owner-only.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +27,42 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   if (parsed.data.amountCents !== undefined && parsed.data.amountCents > reservation.depositAmount) {
     return NextResponse.json({ error: "Le montant dépasse le dépôt autorisé" }, { status: 400 });
+  }
+
+  // Article 7: after a return inspected on the phone, the client first gets the photos, the report and the breakdown
+  // ("Réclamer un montant"), then 2 working days to answer. Charging sooner is a decision said on purpose.
+  const returnInspection = await prisma.inspection.findUnique({
+    where: { reservationId_kind: { reservationId: id, kind: "return" } },
+    select: { status: true, claimSentAt: true, claimAmountCents: true, observationsUntil: true },
+  });
+  let beforeObservationDelay = false;
+  if (returnInspection?.status === "completed") {
+    const amount = parsed.data.amountCents ?? reservation.depositAmount;
+    if (returnInspection.claimAmountCents !== null && amount > returnInspection.claimAmountCents) {
+      return NextResponse.json(
+        { error: `Le montant dépasse celui réclamé au client (${(returnInspection.claimAmountCents / 100).toFixed(2).replace(".", ",")} $)` },
+        { status: 400 },
+      );
+    }
+    const waiting = !returnInspection.claimSentAt
+      ? "claim_not_sent"
+      : returnInspection.observationsUntil && returnInspection.observationsUntil > new Date()
+        ? "observation_period"
+        : null;
+    if (waiting && !parsed.data.acknowledgeObservationDelay) {
+      return NextResponse.json(
+        {
+          error:
+            waiting === "claim_not_sent"
+              ? "Le décompte n'a pas été envoyé au client (article 7 du contrat)"
+              : `Le client peut présenter ses observations jusqu'au ${quebecDateTime(returnInspection.observationsUntil!)} (article 7 du contrat)`,
+          code: waiting,
+          observationsUntil: returnInspection.observationsUntil?.toISOString() ?? null,
+        },
+        { status: 409 },
+      );
+    }
+    beforeObservationDelay = Boolean(waiting);
   }
 
   const payment = await latestAuthorizedDepositPayment(id);
@@ -62,7 +99,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     action: "deposit_captured",
     reservationId: id,
     actor: { type: "admin", id: admin.id },
-    details: { transactionId: payment.transactionId, amountCents: capturedAmount },
+    details: { transactionId: payment.transactionId, amountCents: capturedAmount, ...(beforeObservationDelay ? { beforeObservationDelay: true } : {}) },
   });
 
   return NextResponse.json({ depositStatus: "captured", amountCents: capturedAmount });

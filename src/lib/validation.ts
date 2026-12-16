@@ -125,6 +125,8 @@ export const cardSavedSchema = z.object({
 
 export const adminDepositCaptureSchema = z.object({
   amountCents: z.number().int().min(1).optional(),
+  // Charging before the client's time to answer the claim is over (article 7), or without a claim sent: said on purpose.
+  acknowledgeObservationDelay: z.boolean().optional(),
 });
 
 export const adminDepositAuthorizeSchema = z.object({
@@ -188,6 +190,8 @@ export const adminReservationUpdateSchema = z.object({
   // or the deposit was taken another way (owner only).
   acknowledgeDepositExpiry: z.boolean().optional(),
   waiveDeposit: z.boolean().optional(),
+  // Once the inspections are on: why the owner lets the trailer go without a handover inspection.
+  handoverReason: z.string().trim().max(500).optional(),
 });
 
 export const adminTrailerCreateSchema = z.object({

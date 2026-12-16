@@ -6,13 +6,15 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, Menu } from "lucide-react";
 import type { AdminRole } from "@/lib/constants";
 
-type Item = { href: string; label: string; ownerOnly: boolean };
+// `inspections`: shown once the inspections are in service (SharePoint connected).
+type Item = { href: string; label: string; ownerOnly: boolean; inspections?: true };
 type Group = { label: string; items: Item[] };
 
 // The console's menu, as a column on the left: a few entries on their own and a group that opens (reports, traffic and
 // abandoned bookings are all ways of looking at how the site is doing).
 export const MENU: (Item | Group)[] = [
   { href: "/dashboard", label: "Tableau de bord", ownerOnly: false },
+  { href: "/dashboard/inspections", label: "Inspections", ownerOnly: false, inspections: true },
   { href: "/dashboard/clients", label: "Clients", ownerOnly: true },
   {
     label: "Analyse",
@@ -36,14 +38,14 @@ const linkClass = (active: boolean, nested = false) =>
   }`;
 
 // `problemCount`: events to look at in the journal (a failed e-mail, a refused deposit...), shown next to its entry.
-export function DashboardNav({ role, problemCount = 0 }: { role: AdminRole; problemCount?: number }) {
+export function DashboardNav({ role, problemCount = 0, inspections = false }: { role: AdminRole; problemCount?: number; inspections?: boolean }) {
   const pathname = usePathname() ?? "";
   // Phones: the column is a "Menu" button that opens the list. A group stays open while one of its pages is open.
   const [menuOpen, setMenuOpen] = useState(false);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
 
   const isActive = (item: Item) => (item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href));
-  const visible = (item: Item) => role === "owner" || !item.ownerOnly;
+  const visible = (item: Item) => (role === "owner" || !item.ownerOnly) && (inspections || !item.inspections);
 
   function link(item: Item, nested = false) {
     const active = isActive(item);

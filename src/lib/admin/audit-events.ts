@@ -11,7 +11,7 @@ export const AUDIT_CATEGORIES = [
   { id: "depots", label: "Dépôts et paiements" },
   { id: "contrats", label: "Contrats" },
   { id: "documents", label: "Documents" },
-  { id: "retours", label: "Retours" },
+  { id: "retours", label: "Remises et retours" },
   { id: "courriels", label: "Courriels" },
   { id: "compta", label: "Comptabilité" },
   { id: "equipe", label: "Équipe et sécurité" },
@@ -32,18 +32,25 @@ const KNOWN_ACTIONS: Record<string, { topic: Topic; problem?: true }> = {
   deposit_released_externally: { topic: "depots" },
   deposit_captured_externally: { topic: "depots" },
   departure_deposit_waived: { topic: "depots" },
+  deposit_claim_sent: { topic: "depots" },
   deposit_payment_failed: { topic: "depots", problem: true },
   deposit_authorize_failed: { topic: "depots", problem: true },
   deposit_renew_old_hold_not_released: { topic: "depots", problem: true },
   deposit_link_emailed: { topic: "courriels" },
   email_resent: { topic: "courriels" },
   email_failed: { topic: "courriels", problem: true },
+  inspection_result_emailed: { topic: "courriels" },
   contract_signed: { topic: "contrats" },
   document_viewed: { topic: "documents" },
   document_verification: { topic: "documents" },
   inspection_photo_added: { topic: "retours" },
   inspection_accepted: { topic: "retours" },
   inspection_issue: { topic: "retours" },
+  inspection_handover_completed: { topic: "retours" },
+  inspection_return_completed: { topic: "retours" },
+  inspection_return_damage: { topic: "retours", problem: true },
+  inspection_filing_failed: { topic: "retours", problem: true },
+  handover_without_inspection: { topic: "retours" },
   quickbooks_connected: { topic: "compta" },
   quickbooks_configured: { topic: "compta" },
   quickbooks_disconnected: { topic: "compta" },
@@ -139,7 +146,7 @@ export function describeAuditEvent(event: { action: string; details: unknown }, 
         join(money(d.amountCents), d.via === "secure_link" ? "confirmée par le client avec son lien" : d.via === "off_session" ? "placée par le personnel" : null),
       );
     case "deposit_captured":
-      return make("Dépôt prélevé", money(d.amountCents));
+      return make("Dépôt prélevé", join(money(d.amountCents), d.beforeObservationDelay === true ? "avant la fin du délai d'observations du client" : null));
     case "deposit_released":
       return make(
         "Dépôt libéré",
@@ -178,6 +185,38 @@ export function describeAuditEvent(event: { action: string; details: unknown }, 
       );
     case "inspection_issue":
       return make("Problème signalé au retour", text(d.notes));
+    case "inspection_handover_completed": {
+      const issues = Array.isArray(d.issues) ? d.issues.filter((x): x is string => typeof x === "string") : [];
+      return make(
+        "Remise inspectée : location commencée",
+        join(
+          typeof d.photoCount === "number" ? `${d.photoCount} photo${d.photoCount > 1 ? "s" : ""}` : null,
+          issues.length ? `dommages au départ : ${issues.join(", ")}` : null,
+          d.clientAbsent === true ? "client absent" : null,
+        ),
+      );
+    }
+    case "inspection_return_completed": {
+      const damages = Array.isArray(d.newDamages) ? d.newDamages.filter((x): x is string => typeof x === "string") : [];
+      return make("Retour inspecté", damages.length ? `nouveaux dommages : ${damages.join(", ")}` : "aucun nouveau dommage");
+    }
+    case "inspection_return_damage": {
+      const damages = Array.isArray(d.damages)
+        ? d.damages.map((x) => record(x)).map((x) => (typeof x.label === "string" ? x.label : null)).filter((x): x is string => Boolean(x))
+        : [];
+      return make("Nouveau dommage au retour : décision du propriétaire", damages.join(", ") || null);
+    }
+    case "inspection_filing_failed":
+      return make("Inspection non classée dans SharePoint", join(d.kind === "handover" ? "remise" : d.kind === "return" ? "retour" : null, text(d.message)));
+    case "handover_without_inspection":
+      return make("Remise sans inspection (propriétaire)", text(d.reason));
+    case "inspection_result_emailed":
+      return make("Résultat du retour envoyé au client", join(text(d.to), d.attached === false ? "sans rapport joint" : "rapport joint"));
+    case "deposit_claim_sent":
+      return make(
+        "Décompte envoyé au client avant prélèvement",
+        join(money(d.amountCents), quebecDate(d.observationsUntil) ? `observations jusqu'au ${quebecDate(d.observationsUntil)}` : null),
+      );
     case "document_viewed": {
       const document = documentFromPath(d.path);
       return make(document ? `Document consulté : ${DOCUMENT_TYPE_LABEL_FR[document.type].toLowerCase()}` : "Document consulté", context.clientName ?? null);
@@ -230,7 +269,11 @@ export function describeAuditEvent(event: { action: string; details: unknown }, 
           ? d.resend === true
             ? "Renvoi du courriel de confirmation échoué"
             : "Courriel de confirmation non envoyé au client"
-          : "Courriel non envoyé",
+          : d.kind === "inspection_result"
+            ? "Résultat du retour non envoyé au client"
+            : d.kind === "deposit_claim"
+              ? "Décompte non envoyé au client"
+              : "Courriel non envoyé",
         text(d.message),
       );
     default:
