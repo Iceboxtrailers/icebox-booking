@@ -29,11 +29,12 @@ Remorque 3/
 Aucun secret : l'annuaire ERACO interdit les secrets client (« Client secrets are blocked by a tenant-wide policy »).
 Le site se présente à Entra avec son propre jeton Vercel, qu'Entra reconnaît grâce à un identifiant fédéré (étape 3).
 
-**Où on en est (16 décembre 2026)** : étapes 1 à 6 faites — inscription créée dans l'annuaire ERACO,
+**Où on en est (16 décembre 2026)** : étapes 1 à 7 faites — inscription créée dans l'annuaire ERACO,
 `Sites.Selected` consentie, identifiant fédéré Vercel ajouté, écriture accordée sur le seul site IceBox et vérifiée,
 bibliothèque `TEST_Remorques` créée (vérifiée : nom et adresse `TEST_Remorques`, vide), variables entrées dans Vercel
-(Production, sans redéploiement). Restent l'étape 7, puis le déploiement de la branche et l'essai réel, et le retrait
-de `Sites.FullControl.All` dans Graph Explorer à la fin du prototype (voir « À la fin du prototype »).
+(Production), migration appliquée à la base de production ; le code est passé dans `master` le même soir pour être
+déployé. Restent l'essai réel au téléphone, puis la bibliothèque `Remorques`, et le retrait de `Sites.FullControl.All`
+dans Graph Explorer à la fin du prototype (voir « À la fin du prototype »).
 
 1. **Inscription d'application** — Entra (portail Azure) › Inscriptions d'applications › Nouvelle inscription :
    nom `ICEBOX Réservations – SharePoint`, comptes de cet annuaire seulement, sans URI de redirection.
