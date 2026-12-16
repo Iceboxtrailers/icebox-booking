@@ -14,7 +14,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Requête invalide" }, { status: 400 });
   }
-  const { firstName, lastName, email, phone } = parsed.data;
+  const { kind, firstName, lastName, email, phone, company, billingAddress, billingCity, billingProvince, billingPostalCode } =
+    parsed.data;
 
   const limited = await rejectIfOverLimit(RATE_RULES.guestStart, clientIp(request));
   if (limited) return limited;
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
       lastName,
       email,
       phone,
+      // A company books through a responsible person; its legal name and billing address fill the contract.
+      ...(kind === "company" ? { company, billingAddress, billingCity, billingProvince, billingPostalCode } : {}),
       hasAccount: false,
       // Never shown and never usable: guest records cannot sign in with a password.
       passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), 10),

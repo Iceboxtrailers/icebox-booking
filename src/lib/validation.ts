@@ -24,12 +24,32 @@ export const signupSchema = z.object({
 });
 
 // Booking without an account: contact details only, no password.
-export const guestStartSchema = z.object({
-  firstName: personName("Prénom"),
-  lastName: personName("Nom"),
-  email: emailField,
-  phone: phoneField,
-});
+// "individual" books in their own name. "company" books for a company: firstName and lastName are then the
+// responsible person, and the company's legal name and billing address are required (they fill the contract).
+export const guestStartSchema = z
+  .object({
+    kind: z.enum(["individual", "company"]).default("individual"),
+    firstName: personName("Prénom"),
+    lastName: personName("Nom"),
+    email: emailField,
+    phone: phoneField,
+    company: z.string().trim().max(120, "Nom de l'entreprise trop long").optional(),
+    billingAddress: z.string().trim().max(200, "Adresse trop longue").optional(),
+    billingCity: z.string().trim().max(100, "Ville trop longue").optional(),
+    billingProvince: z.string().trim().max(60, "Province trop longue").optional(),
+    billingPostalCode: z.string().trim().max(20, "Code postal trop long").optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.kind !== "company") return;
+    const need = (field: "company" | "billingAddress" | "billingCity" | "billingProvince" | "billingPostalCode", message: string) => {
+      if (!value[field]) ctx.addIssue({ code: "custom", path: [field], message });
+    };
+    need("company", "Nom légal de l'entreprise requis");
+    need("billingAddress", "Adresse de facturation requise");
+    need("billingCity", "Ville requise");
+    need("billingProvince", "Province requise");
+    need("billingPostalCode", "Code postal requis");
+  });
 
 export const loginSchema = z.object({
   email: emailField,

@@ -119,11 +119,16 @@ describe("contract", () => {
     assert.match(textOf({ company: "  " }), /Locataire \| Marie Tremblay\n/);
   });
 
-  it("leaves the fields to complete by hand blank", () => {
+  it("fills the tenant's identity from the client and leaves the other fields to complete by hand blank", () => {
     const text = textOf();
-    assert.ok(text.includes("Nom légal exact du locataire : __________________________________________"));
-    assert.ok(text.includes("Statut : ☐ Particulier ☐ Entreprise individuelle ☐ Société / personne morale"));
+    assert.ok(text.includes("Nom légal exact du locataire : Marie Tremblay"), "a private person: their own name");
+    assert.ok(text.includes("Statut : ☒ Particulier ☐ Entreprise individuelle ☐ Société / personne morale"));
     assert.ok(text.includes("NEQ, s’il y a lieu : ____________________ Représentant : ____________________"));
+    assert.ok(text.includes("Qualité du représentant : ______"));
+    const firm = textOf({ company: "Acme inc." });
+    assert.ok(firm.includes("Nom légal exact du locataire : Acme inc."), "a company: its legal name");
+    assert.ok(firm.includes("Statut : ☐ Particulier ☐ Entreprise individuelle ☐ Société / personne morale"), "the kind of company is not guessed");
+    assert.ok(firm.includes("NEQ, s’il y a lieu : ____________________ Représentant : Marie Tremblay"), "the responsible person");
     assert.ok(text.includes("Unité : ____________ Immatriculation : ______________"));
     assert.ok(text.includes("Contact ICEBOX pour panne : __________________ Téléphone : ______________"));
   });

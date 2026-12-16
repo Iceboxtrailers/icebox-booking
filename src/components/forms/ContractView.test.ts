@@ -57,7 +57,7 @@ describe("the contract the client reads before signing", () => {
   });
 
   it("shows the blanks to complete and the two parties' signature lines", () => {
-    assert.ok(text.includes("Nom légal exact du locataire : ____"));
+    assert.ok(text.includes("Nom légal exact du locataire : Acme inc."));
     assert.ok(text.includes("Pour ICEBOX Inc."));
     assert.ok(text.includes("Pour le Locataire"));
     assert.ok(text.includes("Nom / qualité : ____"));

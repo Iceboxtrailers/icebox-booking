@@ -9,9 +9,9 @@ Locataire | **Les Délices de Marie inc. / Marie Tremblay**
  | 10, rue Principale, Lévis (Québec) G6V 1A1
  | 418-555-0100
  | marie@example.com
-Nom légal exact du locataire : __________________________________________
+Nom légal exact du locataire : Les Délices de Marie inc.
 Statut : ☐ Particulier ☐ Entreprise individuelle ☐ Société / personne morale
-NEQ, s’il y a lieu : ____________________ Représentant : ____________________
+NEQ, s’il y a lieu : ____________________ Représentant : Marie Tremblay
 Qualité du représentant : ______________________________________________
 # 2. Réservation et lieu d’utilisation
 Période prévue | Du **5 mars 2029** au **19 avril 2029**.

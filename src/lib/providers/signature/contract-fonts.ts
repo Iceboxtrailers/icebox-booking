@@ -85,6 +85,6 @@ export async function loadContractFonts(pdfDoc: PDFDocument, dir = CONTRACT_FONT
     // The contract matters more than its looks: without the files it is still made, in the built-in fonts.
     console.error("Contract fonts could not be loaded, using the built-in fonts", error);
     const [body, bold] = await Promise.all([pdfDoc.embedFont(StandardFonts.Helvetica), pdfDoc.embedFont(StandardFonts.HelveticaBold)]);
-    return { body, bold, display: bold, clean: (text) => pdfText(text.replaceAll("☐", "[ ]")), custom: false };
+    return { body, bold, display: bold, clean: (text) => pdfText(text.replaceAll("☐", "[ ]").replaceAll("☒", "[X]")), custom: false };
   }
 }

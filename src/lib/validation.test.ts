@@ -69,6 +69,35 @@ describe("booking without an account", () => {
     const parsed = guestStartSchema.safeParse({ ...contact, role: "owner" });
     assert.equal(parsed.success, true);
     assert.ok(!("role" in (parsed.data ?? {})));
+    assert.equal(parsed.data?.kind, "individual", "a booking is a private person's unless it says otherwise");
+  });
+
+  it("needs the legal name and the billing address for a company, and nothing more for a person", () => {
+    const { password: _unused, ...contact } = signup;
+    void _unused;
+    const firm = {
+      ...contact,
+      kind: "company",
+      company: "  Acme inc.  ",
+      billingAddress: "10, rue Principale",
+      billingCity: "Lévis",
+      billingProvince: "Québec",
+      billingPostalCode: "G6V 1A1",
+    };
+    const ok = guestStartSchema.safeParse(firm);
+    assert.equal(ok.success, true);
+    assert.equal(ok.data?.company, "Acme inc.");
+    for (const [field, message] of [
+      ["company", "Nom légal de l'entreprise requis"],
+      ["billingAddress", "Adresse de facturation requise"],
+      ["billingCity", "Ville requise"],
+      ["billingProvince", "Province requise"],
+      ["billingPostalCode", "Code postal requis"],
+    ] as const) {
+      assert.equal(firstMessage(guestStartSchema.safeParse({ ...firm, [field]: "   " })), message, field);
+    }
+    assert.equal(guestStartSchema.safeParse({ ...contact, kind: "individual" }).success, true);
+    assert.equal(guestStartSchema.safeParse({ ...contact, kind: "association" }).success, false);
   });
 });
 

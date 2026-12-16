@@ -28,6 +28,36 @@ type QuoteOption = {
 type QuoteResponse = { start: string; end: string; nights: number; options: QuoteOption[]; suggestion: { start: string; end: string } | null };
 type QuoteState = { key: string; status: "ready" | "error"; data?: QuoteResponse };
 
+type ContactKind = "individual" | "company";
+type ContactForm = {
+  kind: ContactKind;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  company: string;
+  billingAddress: string;
+  billingCity: string;
+  billingProvince: string;
+  billingPostalCode: string;
+};
+const EMPTY_CONTACT: ContactForm = {
+  kind: "individual",
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  company: "",
+  billingAddress: "",
+  billingCity: "",
+  billingProvince: "Québec",
+  billingPostalCode: "",
+};
+const CONTACT_KINDS: { kind: ContactKind; label: string }[] = [
+  { kind: "individual", label: "Particulier" },
+  { kind: "company", label: "Entreprise" },
+];
+
 const CAD = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
 const money = (cents: number) => CAD.format(cents / 100);
 const modelName = (size: TrailerSize) => size.replace("x", "×");
@@ -146,7 +176,11 @@ export function BookingSection() {
   const params = useSearchParams();
   const router = useRouter();
   const formId = useId();
-  const [contact, setContact] = useState({ name: "", email: "", phone: "" });
+  const [contact, setContact] = useState<ContactForm>(EMPTY_CONTACT);
+  const kindLabelId = useId();
+  const isCompany = contact.kind === "company";
+  const setField = (field: keyof ContactForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setContact((c) => ({ ...c, [field]: e.target.value }));
   const [contactError, setContactError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fromUrl = TRAILER_SIZE.find((s) => s === params.get("modele"));
@@ -260,9 +294,10 @@ export function BookingSection() {
       setContactError("Choisissez d'abord une période disponible dans le calendrier.");
       return;
     }
-    const words = contact.name.trim().split(/\s+/).filter(Boolean);
-    if (words.length < 2) {
-      setContactError("Entrez votre prénom et votre nom.");
+    const firstName = contact.firstName.trim();
+    const lastName = contact.lastName.trim();
+    if (!firstName || !lastName) {
+      setContactError(isCompany ? "Entrez le prénom et le nom de la personne responsable." : "Entrez votre prénom et votre nom.");
       return;
     }
     const email = contact.email.trim().toLowerCase();
@@ -286,7 +321,23 @@ export function BookingSection() {
       const res = await fetch("/api/guest/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName: words[0], lastName: words.slice(1).join(" "), email, phone: contact.phone }),
+        body: JSON.stringify({
+          kind: contact.kind,
+          firstName,
+          lastName,
+          email,
+          phone: contact.phone,
+          // Only a company sends its legal name and billing address: they fill the contract.
+          ...(isCompany
+            ? {
+                company: contact.company,
+                billingAddress: contact.billingAddress,
+                billingCity: contact.billingCity,
+                billingProvince: contact.billingProvince,
+                billingPostalCode: contact.billingPostalCode,
+              }
+            : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && data.code === "account_exists") return toPassword();
@@ -412,15 +463,60 @@ export function BookingSection() {
                 <p className="mb-3 text-[12px] text-muted">
                   Aucun compte à créer : votre nom, votre courriel et un numéro où vous joindre suffisent pour réserver.
                 </p>
+                <div role="radiogroup" aria-labelledby={kindLabelId} className="mb-4 flex flex-wrap gap-2">
+                  <span id={kindLabelId} className="sr-only">
+                    Vous réservez en tant que
+                  </span>
+                  {CONTACT_KINDS.map((item) => (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      role="radio"
+                      aria-checked={contact.kind === item.kind}
+                      onClick={() => setContact((c) => ({ ...c, kind: item.kind }))}
+                      className={`rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors ${
+                        contact.kind === item.kind ? "border-navy bg-navy text-white" : "border-border bg-white text-foreground hover:bg-hover"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="grid gap-x-3 sm:grid-cols-2">
-                  <Field label="Nom complet">
+                  {isCompany && (
+                    <div className="sm:col-span-2">
+                      <Field label="Nom légal de l'entreprise">
+                        <Input
+                          name="company"
+                          autoComplete="organization"
+                          value={contact.company}
+                          onChange={setField("company")}
+                          placeholder="Les Délices de Marie inc."
+                          maxLength={120}
+                          required
+                        />
+                      </Field>
+                    </div>
+                  )}
+                  <Field label={isCompany ? "Prénom du responsable" : "Prénom"}>
                     <Input
-                      name="name"
-                      autoComplete="name"
-                      value={contact.name}
-                      onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))}
-                      placeholder="Jean Tremblay"
-                      maxLength={160}
+                      name="firstName"
+                      autoComplete="given-name"
+                      value={contact.firstName}
+                      onChange={setField("firstName")}
+                      placeholder="Jean"
+                      maxLength={80}
+                      required
+                    />
+                  </Field>
+                  <Field label={isCompany ? "Nom du responsable" : "Nom"}>
+                    <Input
+                      name="lastName"
+                      autoComplete="family-name"
+                      value={contact.lastName}
+                      onChange={setField("lastName")}
+                      placeholder="Tremblay"
+                      maxLength={80}
                       required
                     />
                   </Field>
@@ -430,26 +526,75 @@ export function BookingSection() {
                       type="email"
                       autoComplete="email"
                       value={contact.email}
-                      onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+                      onChange={setField("email")}
                       placeholder="jean@exemple.com"
                       required
                     />
                   </Field>
-                  <div className="sm:col-span-2">
-                    <Field label="Téléphone">
-                      <Input
-                        name="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        value={contact.phone}
-                        onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))}
-                        placeholder="418 555-0100"
-                        minLength={7}
-                        maxLength={40}
-                        required
-                      />
-                    </Field>
-                  </div>
+                  <Field label="Téléphone">
+                    <Input
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={contact.phone}
+                      onChange={setField("phone")}
+                      placeholder="418 555-0100"
+                      minLength={7}
+                      maxLength={40}
+                      required
+                    />
+                  </Field>
+                  {isCompany && (
+                    <>
+                      <div className="sm:col-span-2">
+                        <Field label="Adresse de facturation">
+                          <Input
+                            name="billingAddress"
+                            autoComplete="street-address"
+                            value={contact.billingAddress}
+                            onChange={setField("billingAddress")}
+                            placeholder="1005, rue du Parc-Industriel"
+                            maxLength={200}
+                            required
+                          />
+                        </Field>
+                      </div>
+                      <Field label="Ville">
+                        <Input
+                          name="billingCity"
+                          autoComplete="address-level2"
+                          value={contact.billingCity}
+                          onChange={setField("billingCity")}
+                          placeholder="Lévis"
+                          maxLength={100}
+                          required
+                        />
+                      </Field>
+                      <div className="grid grid-cols-2 gap-x-3">
+                        <Field label="Province">
+                          <Input
+                            name="billingProvince"
+                            autoComplete="address-level1"
+                            value={contact.billingProvince}
+                            onChange={setField("billingProvince")}
+                            maxLength={60}
+                            required
+                          />
+                        </Field>
+                        <Field label="Code postal">
+                          <Input
+                            name="billingPostalCode"
+                            autoComplete="postal-code"
+                            value={contact.billingPostalCode}
+                            onChange={setField("billingPostalCode")}
+                            placeholder="G6Z 1C5"
+                            maxLength={20}
+                            required
+                          />
+                        </Field>
+                      </div>
+                    </>
+                  )}
                 </div>
                 {contactError && (
                   <div role="alert" className="mb-1 text-[13px] text-red-700">

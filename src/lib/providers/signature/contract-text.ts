@@ -286,12 +286,14 @@ export function buildContractLines(p: {
       },
     ],
   });
+  // What the client typed fills the form; the rest (the kind of company, the NEQ, the representative's capacity)
+  // stays to complete by hand. A client without a company is a private person.
   add({
     type: "paragraph",
     lines: [
-      ["Nom légal exact du locataire : __________________________________________"],
-      ["Statut : ☐ Particulier ☐ Entreprise individuelle ☐ Société / personne morale"],
-      ["NEQ, s’il y a lieu : ____________________ Représentant : ____________________"],
+      [`Nom légal exact du locataire : ${company ?? clientName}`],
+      [`Statut : ${company ? "☐" : "☒"} Particulier ☐ Entreprise individuelle ☐ Société / personne morale`],
+      [`NEQ, s’il y a lieu : ____________________ Représentant : ${company ? clientName : "____________________"}`],
       ["Qualité du représentant : ______________________________________________"],
     ],
   });

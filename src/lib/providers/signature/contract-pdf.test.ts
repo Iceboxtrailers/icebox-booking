@@ -200,7 +200,7 @@ describe("contract fonts", () => {
     assert.ok(pageCount >= 5);
     const text = (await readPdfPages(bytes)).join(" ");
     assert.ok(text.includes("REMORQUE RÉFRIGÉRÉE"), "titles are in capitals with the stand-in font");
-    assert.ok(text.includes("Statut : [ ] Particulier"));
+    assert.ok(text.includes("Statut : [X] Particulier"));
   });
 });
 
